@@ -13,3 +13,8 @@ Cada subcarpeta dentro de `services/` debe corresponder a **un servicio concreto
 `reporting/` no es un servicio aparte: contiene el router `/reporting` del
 pipeline de desempeño de negocio, que monta `api/main.py`; su lógica está en
 `data/pipelines/business_performance/`. Ver [reporting/README.md](reporting/README.md).
+
+`job_runner/` tampoco es un servicio aparte: es el módulo que lleva el estado
+`public.job_runs` de los trabajos nocturnos (`scripts/nightly_export.py`), que
+corren como proceso propio desde el crontab del sistema, fuera de la API. Ver
+[job_runner/README.es.md](job_runner/README.es.md).

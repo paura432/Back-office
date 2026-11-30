@@ -1,0 +1,4 @@
+# Exportaciones nocturnas de telemetry_events (scripts/nightly_export.py) y su log:
+# copias de auditoría con seudónimos de sesión y usuario, no se versionan.
+telemetry_*.csv
+nightly_export.log

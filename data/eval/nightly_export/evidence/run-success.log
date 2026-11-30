@@ -1,0 +1,5 @@
+2026-11-30T18:18:13Z INFO nightly_export status=processing run_id=1 target_date=2026-11-06
+2026-11-30T18:18:13Z INFO nightly_export status=exported run_id=1 target_date=2026-11-06 rows=41 file=data/raw/telemetry_2026-11-06.csv
+2026-11-30T18:18:29Z INFO nightly_export status=pipeline_completed run_id=1 target_date=2026-11-06 pipeline_run_id=88e499f3-9da5-45f3-8914-3d960f27bca8
+2026-11-30T18:18:29Z INFO nightly_export status=completed run_id=1 target_date=2026-11-06
+exit=0

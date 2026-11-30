@@ -24,3 +24,22 @@ Evaluates the same Random Forest (it imports `make_model` from `train_sales_fore
 ```sh
 uv run scripts/evaluate_sales_forecast.py
 ```
+
+## `nightly_export.py`
+
+Nightly telemetry job (ticket DEV-53). For the target day (`TARGET_DATE=YYYY-MM-DD`, or yesterday in UTC by default) it exports the `public.telemetry_events` rows of that UTC day to `data/raw/telemetry_YYYY-MM-DD.csv` if the file does not exist yet, then runs the business performance pipeline as a subprocess (`data/pipelines/pipeline.py --start D --end D+1`) and records the run in `public.job_runs` through `services/job_runner`. The CSV is an audit backup: the pipeline reads the database, not the file. It is a separate process from the API and imports nothing from FastAPI.
+
+```sh
+uv run --project data/pipelines --frozen python scripts/nightly_export.py
+TARGET_DATE=2026-11-06 uv run --project data/pipelines --frozen python scripts/nightly_export.py
+```
+
+- **State machine:** `pending → processing → completed | failed`. Any exception, including `SIGTERM`, ends the row as `failed` with the message; it is never left `processing`.
+- **Lock:** if a `nightly_export` row is `processing`, the new instance logs `status=cancelled reason=processing_lock` and exits 0. A partial unique index makes the `processing` status atomic when two instances start at once.
+- **Idempotency:** if `(nightly_export, target_date)` is already `completed`, it logs `status=skipped reason=duplicate` and neither exports nor runs the pipeline. An existing CSV is never rewritten.
+- **Exit codes:** 0 completed, skipped or cancelled; 1 failed; 2 invalid configuration (bad `TARGET_DATE`, today or a future date, missing DSN).
+- **Logs:** one line per event on stdout with UTC timestamp, level, job name, `status` and `target_date`; the pipeline output goes to stderr.
+
+Variables: `JOB_RUNNER_DATABASE_DSN` (login role granted `job_runner_writer` and `telemetry_reader`), the pipeline's `BUSINESS_PERFORMANCE_SOURCE_DSN` and `BUSINESS_PERFORMANCE_REPORTING_DSN`, optional `TARGET_DATE`, and for tests `NIGHTLY_EXPORT_PIPELINE_CMD` (another pipeline command, with `{target_date}` and `{next_date}`) and `NIGHTLY_EXPORT_RAW_DIR`.
+
+**Trigger:** the OS crontab, every day at 02:00 (`scripts/nightly_export.cron`), through `scripts/nightly_export.sh`, which moves to the repository root, loads `.env.nightly` (ignored by git) and runs the script with `uv`. Tests: `tests/jobs/`.

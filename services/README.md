@@ -26,3 +26,8 @@ Other containers use `api:8000`; browsers use the Next.js frontend's `/api` rewr
 `reporting/` is not a separate service: it holds the `/reporting` router of the
 business performance pipeline, mounted by `api/main.py`. Its logic lives in
 `data/pipelines/business_performance/`. See [reporting/README.md](reporting/README.md).
+
+`job_runner/` is not a separate service either: it is the module that owns the
+`public.job_runs` state of the nightly jobs (`scripts/nightly_export.py`), which
+run as their own process from the OS crontab, outside the API. See
+[job_runner/README.md](job_runner/README.md).

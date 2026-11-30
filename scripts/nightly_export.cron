@@ -1,0 +1,11 @@
+# Crontab de TrackFlow: trabajo nocturno de telemetría (scripts/nightly_export.py).
+#
+# Instalar desde la raíz del repositorio (sustituye la ruta de ejemplo por la real):
+#   (crontab -l 2>/dev/null; sed "s#/path/to/Back-office#$PWD#g" scripts/nightly_export.cron) | crontab -
+#
+# cron de Ubuntu usa la zona horaria del sistema y no admite CRON_TZ. En un
+# servidor en UTC son las 02:00 UTC; en esta máquina (Europe/Madrid) son las
+# 02:00 hora peninsular, es decir, 01:00 UTC en invierno y 00:00 UTC en verano.
+# Las dos sirven: el script calcula "ayer" en UTC por su cuenta y a esa hora el
+# día UTC anterior ya está cerrado.
+0 2 * * * /path/to/Back-office/scripts/nightly_export.sh >> /path/to/Back-office/data/raw/nightly_export.log 2>&1
