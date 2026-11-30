@@ -1,17 +1,29 @@
-# API local (uvicorn :8010) + prefect server + python data/pipelines/pipeline.py --serve, sobre telemetry_test con eventos sintéticos
-
-## POST /reporting/pipeline/runs
-{"run_id":"b2ab2488-8241-413b-92c2-795b04d233ce","status":"scheduled"}
-HTTP 202 in 0.124420s
-
-## POST /reporting/pipeline/runs inmediatamente después
-{"detail":"A pipeline run is already active","run_id":"b2ab2488-8241-413b-92c2-795b04d233ce"}
-HTTP 409 in 0.031884s
-
-## POST /reporting/pipeline/runs tras insertar un shipment_created tardío del 2026-10-26
-{"run_id":"23e63e3b-3ea9-4726-89e0-f4595f2a3eec","status":"scheduled"}
+## POST /reporting/pipeline-runs (semanas del 9 y el 16 de noviembre)
+{"run_id":"33550180-31ae-4a38-8b65-33b27c7ddf2a","status":"scheduled"}
 HTTP 202
 
-## POST /reporting/pipeline/runs con el servidor de Prefect parado
-{"detail":"Reporting unavailable"}
-HTTP 503 in 1.512698s
+## Segundo POST inmediato
+{"detail":"A pipeline run is already active","run_id":"33550180-31ae-4a38-8b65-33b27c7ddf2a"}
+HTTP 409
+
+## Ventana inválida
+{"detail":"The window cannot exceed 13 weeks"}
+HTTP 422
+{
+ "run_id": "33550180-31ae-4a38-8b65-33b27c7ddf2a",
+ "trigger": "manual",
+ "status": "completed",
+ "window_start": "2026-11-09",
+ "window_end": "2026-11-23",
+ "started_at": "2026-11-30T18:54:39.895860Z",
+ "finished_at": "2026-11-30T18:54:45.646792Z",
+ "duration_seconds": 5.751,
+ "records_processed": 116,
+ "events_invalid": 2,
+ "events_deduplicated": 7,
+ "rows_inserted": 0,
+ "rows_updated": 0,
+ "rows_unchanged": 12,
+ "error_message": null
+}
+[('2026-11-09', 'loaded', 0), ('2026-11-16', 'loaded', 0)]
