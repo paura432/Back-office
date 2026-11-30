@@ -1,93 +1,91 @@
-// Business performance dashboard: KPI catalogue, weekly periods and formatting
-// for GET /reporting/kpis (services/reporting). Pure functions, no React, so
-// they can be unit tested with node:test.
+// Weekly Warehouse & Client Performance Report: KPI catalogue, weeks and
+// formatting for GET /reporting/weekly-warehouse-client-performance and
+// GET /reporting/pipeline-runs/latest (services/reporting). Pure functions, no
+// React, so they can be unit tested with node:test.
 
-export type KpiName =
-  | 'shipments_total'
-  | 'on_time_delivery_rate'
-  | 'shipping_cost_total'
-  | 'shipping_cost_per_kg'
-  | 'return_rate'
-  | 'customer_satisfaction_avg';
-export type KpiStatus = 'ok' | 'no_activity' | 'capture_gap' | 'not_instrumented';
+export type Warehouse = 'los_angeles' | 'zaragoza';
+export type SourceEvent =
+  | 'inbound_order_created'
+  | 'outbound_order_created'
+  | 'stock_threshold_triggered'
+  | 'inventory_discrepancy_detected';
+export type Coverage = 'ok' | 'no_activity' | 'capture_gap' | 'not_instrumented';
 
-export type KpiRow = {
-  kpi: KpiName;
-  period_start: string;
-  period_end: string; // exclusive
-  country: string;
-  carrier: string;
-  currency: 'USD' | 'EUR' | 'n/a';
-  numerator: number;
-  denominator: number | null;
-  value: number | null;
-  unit: string;
-  status: KpiStatus;
-  days_covered: number;
-  revision: number;
-  computed_at: string;
+export type WeeklyEntry = {
+  warehouse: Warehouse;
+  client_id: string;
+  inbound_units_count: number;
+  outbound_orders_count: number;
+  stockout_events_count: number;
+  discrepancy_events_count: number;
+  discrepancy_rate: number;
 };
-export type KpiResponse = { start_date: string; end_date: string; granularity: 'day' | 'week'; country: string; rows: KpiRow[] };
-export type PipelineStatus = {
-  latest_computed_at: string | null;
+export type WeeklyPerformance = { week_start: string; entries: WeeklyEntry[] };
+
+type RunSummary = { status: string; started_at: string; finished_at: string | null };
+export type RunWeek = { week_start: string; coverage: Partial<Record<Warehouse, Partial<Record<SourceEvent, Coverage>>>> };
+export type LatestRuns = {
+  last_run: RunSummary;
+  last_completed_run: (RunSummary & { weeks: RunWeek[] }) | null;
+  latest_week_start: string | null;
   data_freshness_hours: number | null;
-  last_run: { status: string; finished_at: string | null } | null;
 };
 
-type Kind = 'count' | 'ratio' | 'money' | 'money_per_kg' | 'score';
+export type KpiKey = 'inbound_units_count' | 'outbound_orders_count' | 'stockout_events_count' | 'discrepancy_rate';
 
-// Names follow the executive KPIs in CONTEXT.md (Dirección Ejecutiva) until
-// the company BRIEFING exists; see data/pipelines/PIPELINE_DESIGN.md.
-export const KPIS: ReadonlyArray<{ kpi: KpiName; label: string; question: string; kind: Kind }> = [
-  { kpi: 'shipments_total', label: 'Shipment volume', question: 'How many shipments did we send?', kind: 'count' },
-  { kpi: 'on_time_delivery_rate', label: 'On-time delivery rate', question: 'What share of deliveries arrived on time?', kind: 'ratio' },
+// Labels are the KPI names of the TrackFlow data pipelines BRIEFING ("KPIs to Measure").
+export const KPIS: ReadonlyArray<{ key: KpiKey; label: string; question: string; source: SourceEvent }> = [
   {
-    kpi: 'shipping_cost_total',
-    label: 'Operating cost (shipping)',
-    question: 'How much did carriers charge us? Shipping only, in each country’s currency.',
-    kind: 'money',
+    key: 'inbound_units_count',
+    label: 'Inbound Volume',
+    question: 'Units of each client’s goods received by the warehouse this week.',
+    source: 'inbound_order_created',
   },
-  { kpi: 'shipping_cost_per_kg', label: 'Shipping cost per kg', question: 'How much does each kilogram cost to ship?', kind: 'money_per_kg' },
-  { kpi: 'return_rate', label: 'Return rate', question: 'Returns requested for every delivery in the same week.', kind: 'ratio' },
   {
-    kpi: 'customer_satisfaction_avg',
-    label: 'Customer satisfaction',
-    question: 'Average survey score, from 1 (very unhappy) to 5 (very happy).',
-    kind: 'score',
+    key: 'outbound_orders_count',
+    label: 'Outbound Throughput',
+    question: 'Orders picked and dispatched for each client this week.',
+    source: 'outbound_order_created',
+  },
+  {
+    key: 'stockout_events_count',
+    label: 'Stockout Frequency',
+    question: 'Times a client’s product fell below its minimum stock this week.',
+    source: 'stock_threshold_triggered',
+  },
+  {
+    key: 'discrepancy_rate',
+    label: 'Discrepancy Rate',
+    question: 'Inventory discrepancies found for every outbound order this week. High values point to an audit.',
+    source: 'inventory_discrepancy_detected',
   },
 ];
 
-const COUNTRY_NAMES: Record<string, string> = { US: 'United States', ES: 'Spain', unknown: 'Country not reported' };
-const COUNTRY_ORDER = ['US', 'ES'];
+export const WAREHOUSES: ReadonlyArray<{ code: Warehouse; name: string }> = [
+  { code: 'los_angeles', name: 'Los Angeles' },
+  { code: 'zaragoza', name: 'Zaragoza' },
+];
+
 const DAY_MS = 86_400_000;
-
-export const countryName = (code: string) => COUNTRY_NAMES[code] ?? code;
-
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const isoDay = (date: Date) => date.toISOString().slice(0, 10);
 const parseDay = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
 /** Monday (UTC) of the week that contains `date`. */
-export function mondayOf(date: Date): Date {
+export function mondayOf(date: Date): string {
   const day = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
-  return new Date(day.getTime() - ((day.getUTCDay() + 6) % 7) * DAY_MS);
+  return isoDay(new Date(day.getTime() - ((day.getUTCDay() + 6) % 7) * DAY_MS));
 }
 
-/** The last `weeks` ISO weeks up to and including the current one: [start, end) for the API. */
-export function weekRange(today: Date, weeks: number): { start: string; end: string; lastCompleteWeek: string } {
-  const monday = mondayOf(today);
-  return {
-    start: isoDay(new Date(monday.getTime() - (weeks - 1) * 7 * DAY_MS)),
-    end: isoDay(new Date(monday.getTime() + 7 * DAY_MS)),
-    lastCompleteWeek: isoDay(new Date(monday.getTime() - 7 * DAY_MS)),
-  };
+/** The Monday `weeks` weeks after (or before, if negative) `weekStart`. */
+export function shiftWeek(weekStart: string, weeks: number): string {
+  return isoDay(new Date(parseDay(weekStart).getTime() + weeks * 7 * DAY_MS));
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-/** "2 – 8 Nov 2026", "28 Sep – 4 Oct 2026" or "29 Dec 2025 – 4 Jan 2026" (end is exclusive). */
-export function formatWeek(periodStart: string, periodEnd: string): string {
-  const first = parseDay(periodStart);
-  const last = new Date(parseDay(periodEnd).getTime() - DAY_MS);
+/** "2 – 8 Nov 2026", "28 Sep – 4 Oct 2026" or "29 Dec 2025 – 4 Jan 2026". */
+export function formatWeek(weekStart: string): string {
+  const first = parseDay(weekStart);
+  const last = new Date(first.getTime() + 6 * DAY_MS);
   const [d1, m1, y1] = [first.getUTCDate(), MONTHS[first.getUTCMonth()], first.getUTCFullYear()];
   const [d2, m2, y2] = [last.getUTCDate(), MONTHS[last.getUTCMonth()], last.getUTCFullYear()];
   if (y1 !== y2) return `${d1} ${m1} ${y1} – ${d2} ${m2} ${y2}`;
@@ -98,84 +96,89 @@ export function formatWeek(periodStart: string, periodEnd: string): string {
 /** "13 Nov 2026, 04:02 UTC". */
 export function formatUpdated(iso: string): string {
   const date = new Date(iso);
-  const time = date.toISOString().slice(11, 16);
-  return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}, ${time} UTC`;
+  return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}, ${date.toISOString().slice(11, 16)} UTC`;
 }
 
-const number = (value: number, digits: number) =>
-  value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
-const money = (value: number, currency: string) =>
-  currency === 'n/a' ? number(value, 2) : value.toLocaleString('en-US', { style: 'currency', currency });
+/** "fashion-co" -> "Fashion Co". Client ids are brand slugs. */
+export function clientName(clientId: string): string {
+  return clientId
+    .split(/[-_\s]+/)
+    .filter(Boolean)
+    .map((word) => word[0].toUpperCase() + word.slice(1))
+    .join(' ');
+}
 
-const SEVERITY: Record<KpiStatus, number> = { no_activity: 0, ok: 1, capture_gap: 2, not_instrumented: 3 };
+const count = (value: number) => value.toLocaleString('en-US');
 
-export type Cell = { text: string; note?: string; status: KpiStatus; revised: boolean };
+export type Cell = { text: string; note?: string; kind: 'value' | 'empty' | 'not_tracked' | 'no_data' };
 
-const NOT_MEASURED: Partial<Record<KpiStatus, Omit<Cell, 'status' | 'revised'>>> = {
-  not_instrumented: { text: 'Not tracked yet', note: 'TrackFlow does not record this activity yet, so there is no figure.' },
-  capture_gap: { text: 'Incomplete data', note: 'Some days could not be measured, so this week has no figure.' },
+const NOT_MEASURED: Partial<Record<Coverage, Cell>> = {
+  not_instrumented: {
+    text: 'Not tracked yet',
+    note: 'TrackFlow does not record this activity yet, so there is no figure.',
+    kind: 'not_tracked',
+  },
+  capture_gap: {
+    text: 'No data received',
+    note: 'Nothing arrived from this warehouse this week, so we cannot tell whether there was activity.',
+    kind: 'no_data',
+  },
 };
 
-/** Text for one KPI row: the formatted value, or why there is none. */
-export function formatValue(row: KpiRow): Omit<Cell, 'status' | 'revised'> {
-  const missing = NOT_MEASURED[row.status];
-  if (missing) return missing;
-  if (row.value === null) return { text: 'No activity', note: 'Nothing to measure this week.' };
-  const kind = KPIS.find((entry) => entry.kpi === row.kpi)?.kind ?? 'count';
-  switch (kind) {
-    case 'count':
-      return { text: number(row.value, 0) };
-    case 'ratio':
-      return { text: `${number(row.value * 100, 1)} %` };
-    case 'money':
-      return { text: money(row.value, row.currency) };
-    case 'money_per_kg':
-      return { text: `${money(row.value, row.currency)} / kg` };
-    case 'score':
-      return { text: `${number(row.value, 1)} / 5` };
+/** One KPI for one client at one warehouse: the figure, or why there is none. */
+export function cellFor(kpi: KpiKey, entry: WeeklyEntry | undefined, coverage: Coverage | undefined): Cell {
+  if (coverage && NOT_MEASURED[coverage] && (!entry || coverage === 'not_instrumented')) return NOT_MEASURED[coverage]!;
+  if (!entry) return { text: '—', note: 'No activity for this client at this warehouse this week.', kind: 'empty' };
+  if (kpi !== 'discrepancy_rate') return { text: count(entry[kpi]), kind: 'value' };
+  if (entry.outbound_orders_count === 0) {
+    return {
+      text: 'No orders',
+      note: `${count(entry.discrepancy_events_count)} discrepancies but no outbound orders, so there is no rate.`,
+      kind: 'empty',
+    };
   }
-}
-
-/** One cell: a country and week can have one row per currency (costs are never added across currencies). */
-export function cellFor(rows: KpiRow[]): Cell {
-  const parts = rows.map(formatValue);
-  const worst = rows.reduce<KpiStatus>((status, row) => (SEVERITY[row.status] > SEVERITY[status] ? row.status : status), 'no_activity');
+  const percent = (entry.discrepancy_rate * 100).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   return {
-    text: parts.map((part) => part.text).join(' · '),
-    note: parts.find((part) => part.note)?.note,
-    status: worst,
-    revised: rows.some((row) => row.revision > 1),
+    text: `${percent} %`,
+    note: `${count(entry.discrepancy_events_count)} discrepancies for ${count(entry.outbound_orders_count)} outbound orders.`,
+    kind: 'value',
   };
 }
 
-export type WeekLine = { start: string; label: string; daysCovered: number; cells: Record<string, Cell> };
+export type KpiTable = { clients: string[]; rows: { clientId: string; name: string; cells: Record<Warehouse, Cell> }[] };
 
-/** Countries sorted with the two markets first, then the rest alphabetically and "unknown" last. */
-export function countriesOf(rows: KpiRow[]): string[] {
-  const rank = (code: string) => (COUNTRY_ORDER.includes(code) ? COUNTRY_ORDER.indexOf(code) : code === 'unknown' ? 99 : 50);
-  return [...new Set(rows.map((row) => row.country))].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+/** One KPI as a table: one row per client (alphabetical), one column per warehouse. */
+export function kpiTable(entries: WeeklyEntry[], kpi: KpiKey, week?: RunWeek): KpiTable {
+  const source = KPIS.find((item) => item.key === kpi)!.source;
+  const clients = [...new Set(entries.map((entry) => entry.client_id))].sort((a, b) => clientName(a).localeCompare(clientName(b)));
+  return {
+    clients,
+    rows: clients.map((clientId) => ({
+      clientId,
+      name: clientName(clientId),
+      cells: Object.fromEntries(
+        WAREHOUSES.map(({ code }) => [
+          code,
+          cellFor(
+            kpi,
+            entries.find((entry) => entry.client_id === clientId && entry.warehouse === code),
+            week?.coverage[code]?.[source],
+          ),
+        ]),
+      ) as Record<Warehouse, Cell>,
+    })),
+  };
 }
 
-/** Weekly rows of one KPI as a table: newest week first, one cell per country. */
-export function kpiTable(rows: KpiRow[], kpi: KpiName): { countries: string[]; weeks: WeekLine[] } {
-  const ofKpi = rows.filter((row) => row.kpi === kpi);
-  const countries = countriesOf(ofKpi);
-  const weeks = new Map<string, KpiRow[]>();
-  for (const row of ofKpi) weeks.set(row.period_start, [...(weeks.get(row.period_start) ?? []), row]);
-  return {
-    countries,
-    weeks: [...weeks.entries()]
-      .sort(([a], [b]) => b.localeCompare(a))
-      .map(([start, weekRows]) => ({
-        start,
-        label: formatWeek(start, weekRows[0].period_end),
-        daysCovered: Math.max(...weekRows.map((row) => row.days_covered)),
-        cells: Object.fromEntries(
-          countries
-            .map((country) => [country, weekRows.filter((row) => row.country === country)] as const)
-            .filter(([, countryRows]) => countryRows.length > 0)
-            .map(([country, countryRows]) => [country, cellFor(countryRows)]),
-        ),
-      })),
-  };
+/** Coverage of the week from the latest completed run, if that run recomputed it. */
+export function coverageFor(latest: LatestRuns | null, weekStart: string): RunWeek | undefined {
+  return latest?.last_completed_run?.weeks.find((week) => week.week_start === weekStart);
+}
+
+/** Events that are not tracked at any warehouse this week: shown once above the tables. */
+export function untrackedSources(week: RunWeek | undefined): SourceEvent[] {
+  if (!week) return [];
+  return KPIS.map((kpi) => kpi.source).filter((source) =>
+    WAREHOUSES.every(({ code }) => week.coverage[code]?.[source] === 'not_instrumented'),
+  );
 }

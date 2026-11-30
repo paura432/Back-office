@@ -1,0 +1,59 @@
+{
+  "week_start": "2026-11-23",
+  "entries": [
+    {
+      "warehouse": "los_angeles",
+      "client_id": "beautylab",
+      "inbound_units_count": 0,
+      "outbound_orders_count": 6,
+      "stockout_events_count": 2,
+      "discrepancy_events_count": 0,
+      "discrepancy_rate": 0.0
+    },
+    {
+      "warehouse": "los_angeles",
+      "client_id": "electrobrand",
+      "inbound_units_count": 200,
+      "outbound_orders_count": 4,
+      "stockout_events_count": 0,
+      "discrepancy_events_count": 1,
+      "discrepancy_rate": 0.25
+    },
+    {
+      "warehouse": "los_angeles",
+      "client_id": "fashion-co",
+      "inbound_units_count": 270,
+      "outbound_orders_count": 4,
+      "stockout_events_count": 2,
+      "discrepancy_events_count": 2,
+      "discrepancy_rate": 0.5
+    },
+    {
+      "warehouse": "zaragoza",
+      "client_id": "beautylab",
+      "inbound_units_count": 100,
+      "outbound_orders_count": 6,
+      "stockout_events_count": 1,
+      "discrepancy_events_count": 0,
+      "discrepancy_rate": 0.0
+    },
+    {
+      "warehouse": "zaragoza",
+      "client_id": "electrobrand",
+      "inbound_units_count": 0,
+      "outbound_orders_count": 9,
+      "stockout_events_count": 0,
+      "discrepancy_events_count": 0,
+      "discrepancy_rate": 0.0
+    },
+    {
+      "warehouse": "zaragoza",
+      "client_id": "fashion-co",
+      "inbound_units_count": 280,
+      "outbound_orders_count": 3,
+      "stockout_events_count": 2,
+      "discrepancy_events_count": 0,
+      "discrepancy_rate": 0.0
+    }
+  ]
+}

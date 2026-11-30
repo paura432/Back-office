@@ -3,181 +3,185 @@
 import { useEffect, useState } from 'react';
 import {
   type Cell,
-  type KpiResponse,
-  type KpiRow,
-  type PipelineStatus,
+  type LatestRuns,
+  type WeeklyPerformance,
   KPIS,
-  countryName,
+  WAREHOUSES,
+  coverageFor,
   formatUpdated,
   formatWeek,
   kpiTable,
   mondayOf,
-  weekRange,
+  shiftWeek,
+  untrackedSources,
 } from '../../src/services/reporting';
 
-const WEEKS = 8;
-const STALE_AFTER_HOURS = 36; // the pipeline runs every day at 04:00 UTC
+const STALE_AFTER_HOURS = 8 * 24; // weekly run on Mondays at 04:00 UTC, plus a day of margin
 
 type State =
   | { status: 'loading' }
   | { status: 'error'; detail: string }
-  | { status: 'ready'; rows: KpiRow[]; pipeline: PipelineStatus | null };
+  | { status: 'missing'; weekStart: string | null; latest: LatestRuns | null }
+  | { status: 'ready'; report: WeeklyPerformance; latest: LatestRuns | null };
+
+class NotFound extends Error {}
 
 async function getJson<T>(url: string): Promise<T> {
   const response = await fetch(url);
+  if (response.status === 404) throw new NotFound();
   if (!response.ok) throw new Error(`The API answered ${response.status}`);
   return (await response.json()) as T;
 }
 
-function Value({ cell }: { cell: Cell | undefined }) {
-  if (!cell) return <td className="bp-num bp-muted">—</td>;
+function Value({ cell }: { cell: Cell }) {
   return (
-    <td className={`bp-num bp-cell--${cell.status}`} title={cell.note}>
+    <td className={`wr-num wr-cell--${cell.kind}`} title={cell.note}>
       {cell.text}
-      {cell.revised && <span className="bp-revised" title="Updated after it was first published because late data arrived."> revised</span>}
     </td>
   );
 }
 
-function Freshness({ pipeline }: { pipeline: PipelineStatus | null }) {
-  if (!pipeline?.latest_computed_at) return null;
-  const stale = (pipeline.data_freshness_hours ?? 0) > STALE_AFTER_HOURS;
-  const failed = pipeline.last_run?.status === 'failed';
+function Freshness({ latest }: { latest: LatestRuns | null }) {
+  const finished = latest?.last_completed_run?.finished_at;
+  if (!finished) return null;
+  const stale = (latest.data_freshness_hours ?? 0) > STALE_AFTER_HOURS;
+  const failed = latest.last_run.status === 'failed';
   return (
-    <p className={`bp-updated${stale || failed ? ' bp-updated--warn' : ''}`}>
-      Figures updated {formatUpdated(pipeline.latest_computed_at)}.
+    <p className={`wr-updated${stale || failed ? ' wr-updated--warn' : ''}`}>
+      Figures updated {formatUpdated(finished)}.
       {failed && ' The latest update failed, so these are the figures from the previous one.'}
-      {!failed && stale && ' The daily update has not run for more than a day and a half; figures may be out of date.'}
+      {!failed && stale && ' The weekly update has not run for more than a week; figures may be out of date.'}
     </p>
   );
 }
 
+function weekFromUrl(): string | null {
+  const value = new URLSearchParams(window.location.search).get('week');
+  return value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
+}
+
 export default function KpiDashboard() {
   const [state, setState] = useState<State>({ status: 'loading' });
-  const [today] = useState(() => new Date());
-  const range = weekRange(today, WEEKS);
-  const currentWeek = mondayOf(today).toISOString().slice(0, 10);
+  const [week, setWeek] = useState<string | null | undefined>(undefined);
+  const [currentWeek] = useState(() => mondayOf(new Date()));
+
+  useEffect(() => setWeek(weekFromUrl()), []);
 
   useEffect(() => {
+    if (week === undefined) return;
     let cancelled = false;
-    const query = new URLSearchParams({ granularity: 'week', start_date: range.start, end_date: range.end });
-    Promise.all([
-      getJson<KpiResponse>(`/api/reporting/kpis?${query}`),
-      getJson<PipelineStatus>('/api/reporting/pipeline/status').catch(() => null),
-    ])
-      .then(([kpis, pipeline]) => !cancelled && setState({ status: 'ready', rows: kpis.rows, pipeline }))
-      .catch((error: Error) => !cancelled && setState({ status: 'error', detail: error.message }));
+    const query = week ? `?week_start=${week}` : '';
+    const latest = getJson<LatestRuns>('/api/reporting/pipeline-runs/latest').catch(() => null);
+    getJson<WeeklyPerformance>(`/api/reporting/weekly-warehouse-client-performance${query}`)
+      .then(async (report) => !cancelled && setState({ status: 'ready', report, latest: await latest }))
+      .catch(async (error: Error) => {
+        if (cancelled) return;
+        if (error instanceof NotFound) setState({ status: 'missing', weekStart: week, latest: await latest });
+        else setState({ status: 'error', detail: error.message });
+      });
     return () => {
       cancelled = true;
     };
-  }, [range.start, range.end]);
+  }, [week]);
 
-  const rows = state.status === 'ready' ? state.rows : [];
-  const lastWeekRows = rows.filter((row) => row.period_start === range.lastCompleteWeek);
-  const lastWeekEnd = new Date(Date.parse(`${range.lastCompleteWeek}T00:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10);
+  const go = (target: string) => {
+    window.history.replaceState(null, '', `?week=${target}`);
+    setState({ status: 'loading' });
+    setWeek(target);
+  };
+
+  const shown = state.status === 'ready' ? state.report.week_start : state.status === 'missing' ? state.weekStart : null;
+  const latest = state.status === 'ready' || state.status === 'missing' ? state.latest : null;
+  const runWeek = shown ? coverageFor(latest, shown) : undefined;
+  const untracked = untrackedSources(runWeek);
 
   return (
-    <main className="bp-page">
-      <header className="bp-header">
-        <a className="bp-back" href="/">← Operations Backoffice</a>
-        <h1>Business performance</h1>
+    <main className="wr-page">
+      <header className="wr-header">
+        <a className="wr-back" href="/">← Operations Backoffice</a>
+        <h1>Weekly Warehouse &amp; Client Performance Report</h1>
         <p>
-          Weekly executive KPIs for TrackFlow, compared by country. Weeks run Monday to Sunday (UTC); the last {WEEKS} weeks
-          are shown, newest first.
+          How each warehouse is performing for each client: goods received, orders dispatched, stockouts and inventory
+          accuracy. Weeks run Monday to Sunday (UTC).
         </p>
-        {state.status === 'ready' && <Freshness pipeline={state.pipeline} />}
+        {shown && (
+          <nav className="wr-weeknav" aria-label="Choose week">
+            <button type="button" onClick={() => go(shiftWeek(shown, -1))}>← Previous week</button>
+            <strong>
+              Week of {formatWeek(shown)}
+              {shown === currentWeek && <span className="wr-muted"> · in progress</span>}
+            </strong>
+            {shown < currentWeek && <button type="button" onClick={() => go(shiftWeek(shown, 1))}>Next week →</button>}
+          </nav>
+        )}
+        <Freshness latest={latest} />
       </header>
 
-      {state.status === 'loading' && <p className="bp-status">Loading business figures…</p>}
+      {state.status === 'loading' && <p className="wr-status">Loading the weekly report…</p>}
       {state.status === 'error' && (
-        <p className="bp-status bp-status--error" title={state.detail}>
-          Business figures are not available right now. Please try again in a few minutes.
+        <p className="wr-status wr-status--error" title={state.detail}>
+          The weekly report is not available right now. Please try again in a few minutes.
         </p>
       )}
-      {state.status === 'ready' && rows.length === 0 && (
-        <p className="bp-status">No figures have been calculated for these weeks yet.</p>
+      {state.status === 'missing' && (
+        <p className="wr-status">
+          {state.weekStart ? 'This week has not been calculated yet.' : 'No week has been calculated yet.'}
+        </p>
       )}
 
-      {rows.length > 0 && (
+      {state.status === 'ready' && (
         <>
-          <section className="bp-summary" aria-labelledby="bp-summary-title">
-            <h2 id="bp-summary-title">
-              Last complete week <span>{formatWeek(range.lastCompleteWeek, lastWeekEnd)}</span>
-            </h2>
-            <div className="bp-tiles">
-              {KPIS.map(({ kpi, label }) => {
-                const [week] = kpiTable(lastWeekRows, kpi).weeks;
+          {untracked.length === KPIS.length && (
+            <p className="wr-status">
+              TrackFlow does not record warehouse orders, stock alerts or inventory counts yet, so this week has no
+              figures.
+            </p>
+          )}
+          {state.report.entries.length === 0 && untracked.length < KPIS.length && (
+            <p className="wr-status">There was no warehouse activity for any client this week.</p>
+          )}
+          {state.report.entries.length > 0 && (
+            <div className="wr-grid">
+              {KPIS.map(({ key, label, question }) => {
+                const table = kpiTable(state.report.entries, key, runWeek);
                 return (
-                  <article className="bp-tile" key={kpi}>
-                    <h3>{label}</h3>
-                    {week ? (
-                      <>
-                        <dl>
-                          {Object.entries(week.cells).map(([country, cell]) => (
-                            <div key={country} className={`bp-cell--${cell.status}`} title={cell.note}>
-                              <dt>{countryName(country)}</dt>
-                              <dd>{cell.text}</dd>
-                            </div>
+                  <section className="wr-card" key={key} aria-labelledby={`wr-${key}`}>
+                    <h2 id={`wr-${key}`}>{label}</h2>
+                    <p className="wr-question">{question}</p>
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Client</th>
+                          {WAREHOUSES.map(({ code, name }) => (
+                            <th key={code} className="wr-num">{name}</th>
                           ))}
-                        </dl>
-                        {week.daysCovered < 7 && <p className="bp-partial bp-tile-note">{week.daysCovered} of 7 days</p>}
-                      </>
-                    ) : (
-                      <p className="bp-muted">No figures for this week yet.</p>
-                    )}
-                  </article>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {table.rows.map((row) => (
+                          <tr key={row.clientId}>
+                            <td>{row.name}</td>
+                            {WAREHOUSES.map(({ code }) => (
+                              <Value key={code} cell={row.cells[code]} />
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </section>
                 );
               })}
             </div>
-          </section>
-
-          <div className="bp-grid">
-            {KPIS.map(({ kpi, label, question }) => {
-              const table = kpiTable(rows, kpi);
-              return (
-                <section className="bp-card" key={kpi} aria-labelledby={`bp-${kpi}`}>
-                  <h2 id={`bp-${kpi}`}>{label}</h2>
-                  <p className="bp-question">{question}</p>
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Week</th>
-                        {table.countries.map((country) => (
-                          <th key={country} className="bp-num">{countryName(country)}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {table.weeks.map((week) => (
-                        <tr key={week.start}>
-                          <td>
-                            {week.label}
-                            {week.start === currentWeek && <span className="bp-partial"> · so far</span>}
-                            {week.start !== currentWeek && week.daysCovered < 7 && (
-                              <span className="bp-partial"> · {week.daysCovered} of 7 days</span>
-                            )}
-                          </td>
-                          {table.countries.map((country) => (
-                            <Value key={country} cell={week.cells[country]} />
-                          ))}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </section>
-              );
-            })}
-          </div>
-
-          <section className="bp-legend" aria-label="How to read this page">
-            <p><b>Not tracked yet</b>: TrackFlow does not record this activity yet, so there is no figure to show.</p>
-            <p><b>Incomplete data</b>: some days of the week could not be measured, so the week has no figure.</p>
-            <p><b>No activity</b>: there was nothing to measure that week (for example, no deliveries).</p>
-            <p><b>revised</b>: the figure changed after it was first published because late data arrived.</p>
+          )}
+          <section className="wr-legend" aria-label="How to read this page">
+            <p>Each figure belongs to one client at one warehouse; clients are never added together.</p>
             <p>
-              Return rate compares returns requested with deliveries in the same week. Shipping costs are shown in each country’s
-              currency and never added together. Figures are recalculated every day at 04:00 UTC.
+              <b>Discrepancy Rate</b> divides the inventory discrepancies found during the week by the outbound orders of
+              the same week; <b>No orders</b> means there were no outbound orders to compare with.
             </p>
+            <p><b>—</b>: no activity for that client at that warehouse. <b>Not tracked yet</b>: TrackFlow does not record
+              this activity yet. <b>No data received</b>: nothing arrived from the warehouse that week.</p>
+            <p>The report is recalculated every Monday at 04:00 UTC; hover over a figure for details.</p>
           </section>
         </>
       )}

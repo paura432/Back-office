@@ -2,7 +2,7 @@
 
 > **Versión 2, rehecha sobre el BRIEFING.** La primera versión de este diseño se hizo sin el BRIEFING de data pipelines y tomó de `CONTEXT.md` otro entregable (informe ejecutivo diario por país en `reporting.executive_kpis_daily`). Esta versión parte del BRIEFING de TrackFlow (`content/contexts/06-telemetry-data-pipelines/data-pipelines/trackflow-BRIEFING.es.md` del syllabus de 4Geeks) y de las métricas obligatorias de su BRIEFING de telemetría (`.../telemetry/trackflow-BRIEFING.es.md`). La arquitectura se mantiene: Prefect, esquema `reporting`, carga idempotente con upsert, huella para eventos tardíos, log de corridas y endpoints en `services/reporting/`. Cambian el entregable, los KPIs, los eventos fuente, el grano, la tabla de destino y los endpoints.
 >
-> El código que hay hoy en `main` (Partes 2 y 3) implementa la versión anterior. La §9 resume qué hay que cambiar para alinearlo con este diseño.
+> **Estado:** implementado (Partes 2 y 3) en `data/pipelines/pipeline.py`, la migración `20261130140000_create_weekly_warehouse_client_performance.sql`, `services/reporting/` y el dashboard `/reporting` del backoffice. La §9 resume cómo se ejecuta, con qué frecuencia, los subflows, los tests y el dashboard.
 
 | Dato | Valor del BRIEFING |
 |---|---|
@@ -302,7 +302,7 @@ Se escribe en la misma transacción que la carga de la semana: si existe la fila
 | Subflow | Etapa | Tasks |
 |---|---|---|
 | `extract_weekly_performance_events` | Extracción | `detect_changed_weeks`, `extract_events` |
-| `compute_weekly_performance` | Transformación | `prepare_events`, `compute_inbound_units`, `compute_outbound_orders`, `compute_stockout_events`, `compute_discrepancies`, `assign_coverage` |
+| `compute_weekly_performance` | Transformación | `prepare_events`, `compute_inbound_units`, `compute_outbound_orders`, `compute_stockout_events`, `compute_discrepancies`, `build_weekly_rows`, `assign_coverage` |
 | `check_weekly_performance_quality` (no crítico) | Calidad | `check_quality` |
 | `load_weekly_warehouse_client_performance` | Carga | `load_weeks` |
 
@@ -314,7 +314,8 @@ Se escribe en la misma transacción que la carga de la semana: si existe la fila
 | `detect_changed_weeks` | Extracción | 3 (10 s, 60 s, 300 s) | Huella de 5 semanas contra `pipeline_run_weeks` y ventana final |
 | `extract_events` | Extracción | 3 (10 s, 60 s, 300 s) | Lectura de §2.3; devuelve un DataFrame |
 | `prepare_events` | Transformación | 0 | Función pura: UTC → `week_start`, validación, normalización del almacén y dedupe. Caché de 1 h por contenido |
-| `compute_inbound_units`, `compute_outbound_orders`, `compute_stockout_events`, `compute_discrepancies` | Transformación | 0 | Una por KPI; la última calcula también `discrepancy_rate`. Un reintento no arreglaría un error determinista |
+| `compute_inbound_units`, `compute_outbound_orders`, `compute_stockout_events`, `compute_discrepancies` | Transformación | 0 | Una por KPI. Un reintento no arreglaría un error determinista |
+| `build_weekly_rows` | Transformación | 0 | Une los cuatro recuentos en una fila por almacén, cliente y semana y calcula `discrepancy_rate` |
 | `assign_coverage` | Transformación | 0 | Estado por semana, almacén y tipo de evento (§6.4) |
 | `check_quality` | Calidad | 0 | Latido, duplicados, inválidos, fechas futuras y comparación con la mediana de 4 semanas |
 | `load_weeks` | Carga | 3 (10 s, 60 s, 300 s) | Una semana por transacción (§3.1) |
@@ -461,19 +462,90 @@ Señales de un solapamiento: más de una fila `running` en `pipeline_runs`, corr
 
 ---
 
-## 9. Relación con la implementación de las Partes 2 y 3
+## 9. Implementación (Partes 2 y 3)
 
-El código de `main` implementa la versión anterior de este diseño. Se puede reutilizar casi toda la infraestructura, pero el cálculo y la API cambian:
+### 9.1 Ejecución y frecuencia
 
-| Pieza | Hoy en `main` | Con este diseño |
+Desde la raíz del repositorio, con `BUSINESS_PERFORMANCE_SOURCE_DSN` (rol miembro de `telemetry_reader`) y `BUSINESS_PERFORMANCE_REPORTING_DSN` (rol miembro de `reporting_writer`), o con los bloques `Secret` de §4.4:
+
+```sh
+uv run --project data/pipelines python data/pipelines/pipeline.py                                    # última semana cerrada + semanas tardías
+uv run --project data/pipelines python data/pipelines/pipeline.py --start 2026-11-02 --end 2026-11-30 # semanas que contienen el periodo
+PREFECT_API_URL=http://127.0.0.1:4200/api uv run --project data/pipelines python data/pipelines/pipeline.py --serve
+```
+
+Con el entorno de `data/pipelines` activado vale `python data/pipelines/pipeline.py`. `--start` y `--end` aceptan cualquier día: se recalculan las semanas ISO completas que los contienen, así que `--start D --end D+1` recalcula la semana de `D` (lo usa el trabajo nocturno de telemetría).
+
+**Frecuencia:** semanal, los lunes a las 04:00 UTC (deployment `business-performance-weekly`, `Cron("0 4 * * 1", timezone="UTC")`, `concurrency_limit=1` y cola). Guía completa (roles, variables, datos sintéticos y versiones) en [`README.es.md`](README.es.md).
+
+### 9.2 Del diseño al código
+
+| Diseño | Implementación |
+|---|---|
+| Tabla del BRIEFING, histórico y `pipeline_run_weeks` (§2.6, §3.3) | Migración `services/api/supabase/migrations/20261130140000_create_weekly_warehouse_client_performance.sql`. La tabla de destino es exactamente la del BRIEFING. La migración retira `executive_kpis_daily`, su histórico y `pipeline_run_days` de la versión provisional, y renombra en `pipeline_runs` las columnas de días a semanas (`last_completed_week`, `late_weeks_detected`) |
+| Flow, cinco subflows y tasks (§4) | `data/pipelines/pipeline.py`. Entre subflows viajan los modelos Pydantic `PerformanceSourceEvents` y `WeeklyPerformance`; los DataFrames y las filas son campos excluidos de la serialización, así que en la UI de Prefect cada subflow muestra ventana y recuentos, no datos de negocio |
+| KPIs (§2.2) | Funciones puras en `data/process/weekly_performance.py`, una por KPI, envueltas en una task cada una |
+| Reintentos 3 (10 s, 60 s, 300 s) solo con `OperationalError` | `DB_TASK` en `pipeline.py`, con el motivo del número en un comentario |
+| Paso no crítico con `return_state=True` | `check_weekly_performance_quality` (si falla, la carga sigue y cada semana guarda el motivo en `quality`) y `export_weekly_performance_snapshot` (resumen JSON en `data/eval/business_performance/runs/`) |
+| Caché | `prepare_events`, con `cache_key_fn` (hash de los `event_id`, la ventana y el código de la transformación) y `cache_expiration` de 1 hora, explicados en un comentario |
+| Idempotencia (§3.1) | `storage.load_week`: una semana por transacción, upsert sobre `unique (warehouse, client_id, week_start)` con guarda de cambio y borrado de obsoletos |
+| Log de ejecución (§3.2) | `reporting.pipeline_runs`: inicio, fin, registros procesados, filas, estado, etapa y error saneado |
+| Candado y corridas huérfanas (§6.10) | `register_run` con `pg_try_advisory_lock` en una conexión que dura toda la corrida |
+| Endpoints (§5.2) | `services/reporting/router.py`, que importa de `data/pipelines/business_performance/entrypoints.py` |
+
+### 9.3 Decisiones de implementación
+
+- **Ventanas en semanas completas.** El flow siempre recalcula semanas ISO enteras. Una ventana explícita se amplía al lunes anterior y al lunes siguiente al último día, como mucho 13 semanas y hasta la semana en curso. La semana en curso se puede calcular (la recalcula el trabajo nocturno cada día) y el dashboard la marca «in progress».
+- **Pedidos distintos.** Con `order_id` el throughput cuenta pedidos distintos; sin él, cada evento es un pedido, que es la definición literal del BRIEFING (§2.2).
+- **Código de almacén.** La transformación acepta `los-angeles` (contrato actual) y guarda `los_angeles` (BRIEFING).
+- **Cobertura por almacén.** El latido son los eventos de cualquier tipo que llevan `tags.warehouse`, por almacén y día. Sin él no se puede distinguir una semana sin actividad de una semana sin datos.
+- **Endpoint semanal.** Sigue el contrato del BRIEFING sin campos añadidos. La cobertura de cada semana sale en `GET /reporting/pipeline-runs/latest`, junto con `records_processed`.
+- **Endpoints anteriores retirados.** `GET /reporting/pipeline/status`, `GET /reporting/kpis` y `GET /reporting/pipeline/runs/{run_id}` desaparecen; los tres endpoints del BRIEFING los sustituyen.
+
+### 9.4 Subflows, tests y dashboard (Parte 3)
+
+Subflows: `extract_weekly_performance_events`, `compute_weekly_performance`, `check_weekly_performance_quality` (opcional), `load_weekly_warehouse_client_performance` y `export_weekly_performance_snapshot` (opcional). El flow principal registra la corrida, los llama en secuencia y decide qué hacer si algo falla. Cada uno se puede ejecutar por separado:
+
+```python
+from datetime import date, datetime, timezone
+from data.pipelines import pipeline
+
+source = pipeline.extract_weekly_performance_events(date(2026, 11, 30), date(2026, 11, 2), date(2026, 11, 30))
+performance = pipeline.compute_weekly_performance(source)       # no toca la base de datos
+quality = pipeline.check_weekly_performance_quality(source, performance, datetime.now(timezone.utc))
+```
+
+Tests en `tests/pipelines/`:
+
+| Archivo | Qué prueba | Base de datos |
 |---|---|---|
-| Tabla de destino | `reporting.executive_kpis_daily` con su histórico | `reporting.weekly_warehouse_client_performance` del BRIEFING y su histórico. Migración nueva que retira las tablas anteriores |
-| Grano y checkpoint | Día UTC × país; `pipeline_run_days` | Semana ISO × almacén × cliente; `pipeline_run_weeks` |
-| Eventos y KPIs | Envíos, entregas, devoluciones y satisfacción (seis KPIs) | Los cuatro eventos y los cuatro KPIs del BRIEFING |
-| Transformación | `data/process/business_kpis.py` | `data/process/weekly_performance.py` |
-| Endpoints | `GET /reporting/pipeline/status`, `POST /reporting/pipeline/runs`, `GET /reporting/kpis` | Los tres del BRIEFING (§5.2) |
-| Deployment | `business-performance-daily`, `0 4 * * *` | `business-performance-weekly`, `0 4 * * 1` |
-| Dashboard | `/reporting` con los KPIs anteriores | Reporte semanal por almacén y cliente |
-| Se mantiene | Flow con subflows, candado, `pipeline_runs`, reintentos solo con `OperationalError`, caché de la preparación, roles `reporting_writer`/`reporting_reader`, montaje en Compose y Prefect 3.4.5 | |
+| `test_pipeline.py` | Las tasks de transformación (`task.fn`) con eventos en memoria de `inventory_events.py`: los cuatro KPIs calculados a mano con las definiciones del BRIEFING, pedidos reenviados (también entre semanas), un evento por línea sin `order_id`, entradas inválidas (cliente vacío, almacén desconocido, cantidad mal formada, `tags` que no son un objeto, `timestamp` ilegible), código de almacén, semana en UTC, cobertura y clave de caché | No |
+| `test_weekly_performance.py` | Huella, resumen por semana, ventana en semanas completas y señales de calidad | No |
+| `test_subflows.py` | `compute_weekly_performance` y `check_weekly_performance_quality` ejecutados por separado en un servidor temporal de Prefect; sus parámetros no llevan los eventos | No |
+| `test_pipeline_flow.py` | El flow completo contra `telemetry_test`: cifras iguales a un recuento independiente, segunda corrida en caché y sin cambios, evento tardío con histórico, fallo y reintento de la carga, reintentos solo de errores transitorios, pasos opcionales que fallan, candado y corridas huérfanas | Sí |
 
-Hasta que se haga ese cambio, los README de `data/pipelines/` y `services/reporting/` describen el código actual, no este diseño.
+```sh
+python -m pytest tests/pipelines/test_pipeline.py   # con el entorno de data/pipelines activado
+```
+
+Dashboard: `/reporting` en `uis/backoffice` («Weekly warehouse report» en la navegación), para Thomas y Ana. Lee `GET /reporting/weekly-warehouse-client-performance` (por defecto la semana calculada más reciente, con navegación a la anterior y la siguiente) y `GET /reporting/pipeline-runs/latest` (hora de actualización y cobertura). Muestra una tabla por KPI, con el nombre del BRIEFING (*Inbound Volume*, *Outbound Throughput*, *Stockout Frequency*, *Discrepancy Rate*), una fila por cliente y una columna por almacén, y la semana que cubren los datos. Lo que no se puede medir se muestra como texto, nunca como un 0: «Not tracked yet», «No data received» y, en la tasa, «No orders» cuando no hubo pedidos de salida. Helpers y tests en `uis/backoffice/src/services/reporting.ts` y `uis/backoffice/tests/reporting.test.ts`.
+
+### 9.5 Mejoras de las preguntas de diseño
+
+No añadimos mejoras nuevas en la Parte 3. Las que salieron de las preguntas de diseño ya estaban en la arquitectura y se conservan:
+
+- el candado de concurrencia (pregunta de corridas concurrentes, §6.10);
+- la cobertura por almacén para distinguir silencio de ausencia real (§6.4);
+- la huella semanal para los eventos tardíos (§6.3).
+
+### 9.6 Comprobaciones
+
+Ejecutadas el 2026-11-30 contra el Supabase local; registros y capturas en [`data/eval/business_performance/README.md`](../eval/business_performance/README.md):
+
+- `tests/pipelines`: 64 passed con la base `telemetry_test` (también los 9 del flow completo).
+- Suite de la API: 220 passed y 30 skipped (los tests de telemetría que necesitan sus propias DSN de test, ajenos a este cambio). `tests/test_reporting.py`: 26 passed, 4 de ellos contra la base de test.
+- Backoffice: 16 tests `node:test`, typecheck y build.
+- `python data/pipelines/pipeline.py` sobre los datos reales: corrida `completed`, sin filas y la cobertura `not_instrumented`, porque ninguno de los cuatro eventos se emite todavía. Sobre `telemetry_test` con eventos sintéticos: 24 filas en cuatro semanas, iguales a un recuento independiente en SQL; la segunda corrida reutiliza la caché y no cambia nada.
+- `POST /reporting/pipeline-runs` con un servidor de Prefect y el deployment servido: 202, 409 mientras la corrida estaba activa y 422 con una ventana demasiado larga.
+- Dashboard de extremo a extremo (backoffice → `/api` → API → `reporting.*`) con un script de Playwright, con los datos sintéticos y con los reales.
+- `telemetry_events` y `services/api/app/telemetry/analysis.py` no cambian.
