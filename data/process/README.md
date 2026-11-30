@@ -7,9 +7,9 @@ This folder contains **processed/intermediate data** and/or artifacts produced b
 
 > _Spanish version: [README.es.md](./README.es.md)._
 
-## `business_kpis.py`
+## `weekly_performance.py`
 
-Pure pandas transformations of the business performance pipeline (`data/pipelines/pipeline.py`), one function per transformation task: event validation against the event contract and natural-key dedupe, country of returns, KPIs as numerator and denominator, statuses, recompute window, quality signals and weekly aggregation. No database access. It is a script rather than a dataset because the pipeline brief asks for reusable transformation scripts in `data/process/`. Tests in `tests/pipelines/test_business_kpis.py` and, through the pipeline tasks, `tests/pipelines/test_pipeline.py`.
+Pure pandas transformations of the business performance pipeline (`data/pipelines/pipeline.py`), one function per transformation task: warehouse, client and quantity validation, warehouse code normalization, natural-key dedupe, one function per BRIEFING KPI (`inbound_units_count`, `outbound_orders_count`, `stockout_events_count`, `discrepancy_events_count` and the `discrepancy_rate`), rows per warehouse, client and ISO week, coverage, recompute window and quality signals. No database access. It is a script rather than a dataset because the pipeline brief asks for reusable transformation scripts in `data/process/`. Tests in `tests/pipelines/test_weekly_performance.py` and, through the pipeline tasks, `tests/pipelines/test_pipeline.py`.
 
 ## `sales_forecast_features.py`
 

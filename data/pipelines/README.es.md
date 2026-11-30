@@ -9,19 +9,19 @@ Cada subcarpeta o archivo dentro de `data/pipelines/` debe representar **un pipe
 
 ## `business_performance` — pipeline de desempeño de negocio
 
-Calcula cada día, a partir de `public.telemetry_events`, los KPIs del informe ejecutivo (volumen de envíos, entregas a tiempo, coste de transporte, devoluciones y satisfacción, por país) y los guarda en `reporting.executive_kpis_daily` (nombre provisional: falta el BRIEFING). El diseño está en [`PIPELINE_DESIGN.md`](PIPELINE_DESIGN.md); la §9 resume cómo se ha implementado y la §10, los subflows, los tests y el dashboard `/reporting` del backoffice que muestra estos KPIs.
+Calcula, a partir de `public.telemetry_events`, el «Reporte Semanal de Desempeño por Almacén y Cliente» del BRIEFING de data pipelines y lo guarda en `reporting.weekly_warehouse_client_performance`: una fila por almacén, cliente y semana ISO con el volumen de entrada, el throughput de salida, la frecuencia de quiebre de stock y la tasa de discrepancia. El diseño está en [`PIPELINE_DESIGN.md`](PIPELINE_DESIGN.md); su §9 resume la implementación, los subflows, los tests y el dashboard `/reporting` del backoffice.
 
 ```text
 data/pipelines/
   pipeline.py                     business_performance_flow, sus cinco subflows (extracción, transformación,
                                   calidad, carga y snapshot) con sus tasks, y la línea de comandos
   business_performance/
-    config.py                     parámetros no secretos: ventanas, cron, países, candado
+    config.py                     parámetros no secretos: semanas, cron, candado
     storage.py                    SQL de la fuente (telemetry_events) y del destino (reporting.*)
     entrypoints.py                lo único que importa services/reporting
-    synthetic.py                  eventos de negocio sintéticos para telemetry_test
+    synthetic.py                  eventos de inventario sintéticos para telemetry_test
   pyproject.toml, uv.lock         Prefect 3.4.5, pandas 3.1.1, psycopg 3.2.6
-data/process/business_kpis.py     transformaciones pandas puras (una función por KPI)
+data/process/weekly_performance.py  transformaciones pandas puras (una función por KPI)
 tests/pipelines/                  tests unitarios de las tasks, de los subflows y del flow completo
 data/raw/business_performance/    eventos sintéticos generados (no se versionan)
 data/eval/business_performance/   resumen JSON de cada corrida (runs/, no se versiona) y evidencias
@@ -29,7 +29,7 @@ data/eval/business_performance/   resumen JSON de cada corrida (runs/, no se ver
 
 ### Base de datos y variables
 
-La migración `services/api/supabase/migrations/20261106193654_create_reporting_schema.sql` crea el esquema `reporting` y los roles de grupo `reporting_writer` y `reporting_reader`. Con el Supabase local en marcha (`services/api/README.md`):
+Las migraciones `services/api/supabase/migrations/20261106193654_create_reporting_schema.sql` (esquema `reporting`, `pipeline_runs` y roles de grupo `reporting_writer` y `reporting_reader`) y `20261130140000_create_weekly_warehouse_client_performance.sql` (tabla del BRIEFING, su histórico y `pipeline_run_weeks`) crean el destino. Con el Supabase local en marcha (`services/api/README.md`):
 
 ```sh
 npx supabase migration up --local --workdir services/api
@@ -51,13 +51,13 @@ Desde la raíz del repositorio:
 
 ```sh
 uv sync --project data/pipelines --frozen
-uv run --project data/pipelines python data/pipelines/pipeline.py                         # últimos 7 días + días tardíos
-uv run --project data/pipelines python data/pipelines/pipeline.py --start 2026-10-01 --end 2026-10-08
+uv run --project data/pipelines python data/pipelines/pipeline.py                         # última semana cerrada + semanas tardías
+uv run --project data/pipelines python data/pipelines/pipeline.py --start 2026-11-02 --end 2026-11-30   # semanas que contienen el periodo
 ```
 
 Con el entorno activado (`source data/pipelines/.venv/bin/activate`) vale `python data/pipelines/pipeline.py`. Termina con código 0 y el resumen de la corrida en JSON, o con código 1 si la corrida falla o se salta.
 
-**Frecuencia:** diaria a las 04:00 UTC (deployment `business-performance-daily`, una corrida a la vez y las demás en cola). El informe ejecutivo es semanal (lunes a las 07:00) y lee los 7 días anteriores. Para servir el deployment, que también ejecuta los disparos de `POST /reporting/pipeline/runs`:
+**Frecuencia:** semanal, los lunes a las 04:00 UTC (deployment `business-performance-weekly`, una corrida a la vez y las demás en cola), para que el reporte esté fresco el lunes por la mañana en los dos almacenes. Para servir el deployment, que también ejecuta los disparos de `POST /reporting/pipeline-runs`:
 
 ```sh
 uv run --project data/pipelines prefect server start --host 127.0.0.1 --port 4200
@@ -66,17 +66,17 @@ PREFECT_API_URL=http://127.0.0.1:4200/api uv run --project data/pipelines python
 
 ### Datos de prueba
 
-Ningún evento fuente de estos KPIs se emite todavía: con los datos reales todos los KPIs salen `not_instrumented`. Para probar con datos se generan eventos sintéticos (deterministas e idempotentes) que solo se insertan en una base llamada `telemetry_test`:
+Ninguno de los cuatro eventos del BRIEFING se emite todavía: con los datos reales las semanas no tienen filas y su cobertura sale `not_instrumented`. Para probar con datos se generan eventos sintéticos (deterministas e idempotentes) que solo se insertan en una base llamada `telemetry_test`:
 
 ```sh
 uv run --project data/pipelines python -m data.pipelines.business_performance.synthetic \
-  --start 2026-10-24 --end 2026-11-06 --dsn-env REPORTING_TEST_ADMIN_DSN \
+  --start 2026-10-26 --end 2026-11-30 --dsn-env REPORTING_TEST_ADMIN_DSN \
   --jsonl data/raw/business_performance/synthetic_events.jsonl
 ```
 
 ### Tests
 
-Están en `tests/pipelines/`, en la raíz del monorepo (PIPELINE_DESIGN.md §10.2). Desde la raíz:
+Están en `tests/pipelines/`, en la raíz del monorepo (PIPELINE_DESIGN.md §9). Desde la raíz:
 
 ```sh
 uv sync --project data/pipelines --frozen --extra dev
@@ -84,7 +84,7 @@ uv run --project data/pipelines python -m pytest tests/pipelines/test_pipeline.p
 uv run --project data/pipelines python -m pytest tests/pipelines                    # todos
 ```
 
-`test_pipeline.py`, `test_business_kpis.py` y `test_subflows.py` no usan base de datos: los eventos están en memoria (`tests/pipelines/kpi_events.py`). Los del flow completo (`tests/pipelines/test_pipeline_flow.py`) necesitan `REPORTING_TEST_PIPELINE_DSN` (login con `telemetry_reader` y `reporting_writer`) y `REPORTING_TEST_ADMIN_DSN` (rol con BYPASSRLS) sobre `telemetry_test` con las migraciones aplicadas; si no están, se saltan.
+`test_pipeline.py`, `test_weekly_performance.py` y `test_subflows.py` no usan base de datos: los eventos están en memoria (`tests/pipelines/inventory_events.py`). Los del flow completo (`tests/pipelines/test_pipeline_flow.py`) necesitan `REPORTING_TEST_PIPELINE_DSN` (login con `telemetry_reader` y `reporting_writer`) y `REPORTING_TEST_ADMIN_DSN` (rol con BYPASSRLS) sobre `telemetry_test` con las migraciones aplicadas; si no están, se saltan.
 
 ### Versiones
 

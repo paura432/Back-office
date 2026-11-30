@@ -13,6 +13,6 @@ Ejecuciones reales del 2026-11-30 contra el Supabase local (base `postgres`), co
 | `evidence/pipeline_runs.txt` | Las tres corridas del pipeline lanzadas por el trabajo, en `reporting.pipeline_runs`, cada una con la ventana de su día |
 | `evidence/csv-excerpt-2026-10-26.csv` | Cabecera y primeras filas de `data/raw/telemetry_2026-10-26.csv` |
 
-El pipeline aún calcula los KPIs de la versión anterior del diseño (el diseño basado en el BRIEFING está en el PR #15), por eso sus corridas dejan 12 filas `not_instrumented` por día. El trabajo nocturno no depende de qué KPIs calcule: solo lanza `data/pipelines/pipeline.py --start D --end D+1` y comprueba su código de salida.
+Estas ejecuciones se hicieron con la versión anterior del pipeline, la que calculaba los KPIs provisionales, por eso sus corridas dejaban 12 filas `not_instrumented` por día. El trabajo nocturno no depende de qué KPIs calcule: lanza `data/pipelines/pipeline.py --start D --end D+1` y comprueba su código de salida. Con el pipeline del BRIEFING (#17) ese comando recalcula la semana ISO que contiene `D`; ver `run-after-briefing-pipeline.log`.
 
 Los tests automatizados están en `tests/jobs/test_nightly_export.py`: 21 tests (11 sin base de datos y 10 contra `telemetry_test`). Cubren también una base de datos inaccesible, una `TARGET_DATE` inválida, `SIGTERM` durante el pipeline, un CSV ya existente y una fila `processing` huérfana de más de 6 horas.

@@ -6,9 +6,9 @@
 - Destino: ``reporting.*``, con un rol miembro de ``reporting_writer`` (el
   pipeline) o de ``reporting_reader`` (los endpoints).
 
-Los días son días UTC. Las fechas se pasan a SQL como medianoche UTC con zona
-horaria, para no depender del ``TimeZone`` de la sesión. Ningún error incluye
-el DSN.
+Las semanas son semanas ISO en UTC (``week_start`` = lunes). Las fechas se
+pasan a SQL como medianoche UTC con zona horaria, para no depender del
+``TimeZone`` de la sesión. Ningún error incluye el DSN.
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from psycopg import sql
 from psycopg.rows import dict_row
 
 from data.pipelines.business_performance import config
-from data.process.business_kpis import SOURCE_EVENT_TYPES
+from data.process.weekly_performance import SOURCE_EVENT_TYPES
 
 CONNECT_TIMEOUT_SECONDS = 3
 EVENT_COLUMNS = ["event_id", "event_type", "timestamp", "service", "tags"]
@@ -49,11 +49,13 @@ where event_type = any(%(types)s)
   and "timestamp" >= %(start)s and "timestamp" < %(end)s
 """
 
-# Latido por servicio y hora: distingue "cero actividad" de "no ha llegado nada".
+# Latido por almacén y día: cualquier evento que lleve tags.warehouse.
+# Distingue "cero actividad" de "no ha llegado nada" (§6.4).
 HEARTBEAT = """
-select service, date_trunc('hour', "timestamp" at time zone 'UTC') as hour, count(*)::int as events
+select tags->>'warehouse' as warehouse, ("timestamp" at time zone 'UTC')::date as day, count(*)::int as events
 from public.telemetry_events
-where "timestamp" >= %(start)s and "timestamp" < %(end)s
+where tags ? 'warehouse'
+  and "timestamp" >= %(start)s and "timestamp" < %(end)s
 group by 1, 2
 """
 
@@ -64,9 +66,10 @@ where event_type = any(%(types)s)
 group by event_type
 """
 
-# Huella de cada día: detecta días ya cargados que han cambiado (§2.5).
-DAY_FINGERPRINTS = """
-select ("timestamp" at time zone 'UTC')::date as metric_date,
+# Huella de cada semana: detecta semanas ya cargadas que han cambiado (§2.5).
+# date_trunc('week') devuelve el lunes, igual que la semana ISO.
+WEEK_FINGERPRINTS = """
+select date_trunc('week', "timestamp" at time zone 'UTC')::date as week_start,
        md5(string_agg(event_id::text, ',' order by event_id)) as checksum
 from public.telemetry_events
 where event_type = any(%(types)s)
@@ -76,19 +79,18 @@ group by 1
 
 
 def extract_source_events(dsn: str, start: date, end: date) -> pd.DataFrame:
-    """Eventos de los tipos fuente con ``timestamp`` en ``[start, end)``."""
+    """Eventos de los cuatro tipos fuente con ``timestamp`` en ``[start, end)``."""
     with connect(dsn) as connection:
         rows = connection.execute(EXTRACT_EVENTS, {"types": list(SOURCE_EVENT_TYPES), **_range(start, end)}).fetchall()
     return pd.DataFrame(rows, columns=EVENT_COLUMNS)
 
 
-def producer_heartbeat(dsn: str, start: date, end: date) -> pd.DataFrame:
-    """Eventos de cualquier tipo por ``service`` y hora UTC en ``[start, end)``."""
+def warehouse_heartbeat(dsn: str, start: date, end: date) -> pd.DataFrame:
+    """Eventos de cualquier tipo con almacén, por almacén y día UTC."""
     with connect(dsn) as connection:
         rows = connection.execute(HEARTBEAT, _range(start, end)).fetchall()
-    frame = pd.DataFrame(rows, columns=["service", "hour", "events"])
-    frame["hour"] = pd.to_datetime(frame["hour"]).dt.tz_localize("UTC") if not frame.empty else frame["hour"]
-    return frame.sort_values(["service", "hour"]).reset_index(drop=True)
+    return pd.DataFrame(rows, columns=["warehouse", "day", "events"]).sort_values(["warehouse", "day"]).reset_index(
+        drop=True)
 
 
 def instrumented_since(dsn: str) -> dict[str, str | None]:
@@ -101,20 +103,20 @@ def instrumented_since(dsn: str) -> dict[str, str | None]:
     }
 
 
-def day_fingerprints(dsn: str, start: date, end: date) -> dict[date, str]:
-    """Huella de los eventos fuente de cada día de ``[start, end)`` con eventos."""
+def week_fingerprints(dsn: str, start: date, end: date) -> dict[date, str]:
+    """Huella de los eventos fuente de cada semana de ``[start, end)`` con eventos."""
     with connect(dsn) as connection:
-        rows = connection.execute(DAY_FINGERPRINTS, {"types": list(SOURCE_EVENT_TYPES), **_range(start, end)})
+        rows = connection.execute(WEEK_FINGERPRINTS, {"types": list(SOURCE_EVENT_TYPES), **_range(start, end)})
         return dict(rows.fetchall())
 
 
 # --- Destino: control de corridas -------------------------------------------------
 
-LOADED_FINGERPRINTS = """
-select distinct on (metric_date) metric_date, source_checksum
-from reporting.pipeline_run_days
-where status = 'loaded' and metric_date >= %(start)s and metric_date < %(end)s
-order by metric_date, finished_at desc
+LOADED_WEEKS = """
+select distinct on (week_start) week_start, source_checksum, events_after_dedupe
+from reporting.pipeline_run_weeks
+where status = 'loaded' and week_start >= %(start)s and week_start < %(end)s
+order by week_start, finished_at desc
 """
 
 INSERT_RUN = """
@@ -144,15 +146,17 @@ select run_id::text from reporting.pipeline_runs where status = 'running' order 
 
 FINISH_FIELDS = (
     "status", "failed_stage", "window_start", "window_end", "events_extracted", "events_deduplicated",
-    "events_invalid", "rows_inserted", "rows_updated", "rows_unchanged", "rows_deleted", "late_days_detected",
+    "events_invalid", "rows_inserted", "rows_updated", "rows_unchanged", "rows_deleted", "late_weeks_detected",
     "source_max_timestamp", "error_class", "error_message",
 )
 
 
-def loaded_fingerprints(dsn: str, start: date, end: date) -> dict[date, str]:
-    """Huella guardada la última vez que se cargó cada día de ``[start, end)``."""
-    with connect(dsn) as connection:
-        return dict(connection.execute(LOADED_FINGERPRINTS, {"start": start, "end": end}).fetchall())
+def loaded_weeks(dsn: str, start: date, end: date) -> dict[date, dict]:
+    """Huella y eventos tras dedupe de la última carga de cada semana de
+    ``[start, end)``."""
+    with connect(dsn, row_factory=dict_row) as connection:
+        rows = connection.execute(LOADED_WEEKS, {"start": start, "end": end}).fetchall()
+    return {row["week_start"]: row for row in rows}
 
 
 def try_lock(connection: psycopg.Connection) -> bool:
@@ -177,9 +181,9 @@ def mark_orphans_crashed(connection: psycopg.Connection, run_id: str) -> list[st
 
 
 def finish_run(dsn: str, run_id: str, *, only_if_running: bool = False, **fields) -> None:
-    """Cierra la fila de la corrida. ``last_completed_date`` sale de los días
-    confirmados en ``pipeline_run_days``, así que también es correcto cuando
-    la carga falla a mitad."""
+    """Cierra la fila de la corrida. ``last_completed_week`` sale de las
+    semanas confirmadas en ``pipeline_run_weeks``, así que también es correcta
+    cuando la carga falla a mitad."""
     unknown = set(fields) - set(FINISH_FIELDS)
     if unknown:
         raise ValueError(f"Unknown pipeline_runs fields: {sorted(unknown)}")
@@ -187,8 +191,8 @@ def finish_run(dsn: str, run_id: str, *, only_if_running: bool = False, **fields
     query = sql.SQL("""
         update reporting.pipeline_runs r
         set {assignments}, finished_at = greatest(now(), r.started_at),
-            last_completed_date = (select max(d.metric_date) from reporting.pipeline_run_days d
-                                   where d.run_id = r.run_id and d.status = 'loaded')
+            last_completed_week = (select max(w.week_start) from reporting.pipeline_run_weeks w
+                                   where w.run_id = r.run_id and w.status = 'loaded')
         where r.run_id = {run_id} {only_if_running}
     """).format(
         assignments=sql.SQL(", ").join(assignments),
@@ -199,82 +203,89 @@ def finish_run(dsn: str, run_id: str, *, only_if_running: bool = False, **fields
         connection.execute(query, {**fields, "run_id": run_id})
 
 
-# --- Destino: carga de KPIs -------------------------------------------------------
+# --- Destino: carga de la semana ---------------------------------------------------
 
-UPSERT_KPIS = """
-insert into reporting.executive_kpis_daily as t
-  (kpi, metric_date, country, carrier, currency, numerator, denominator, value, unit, status,
-   source_event_count, source_checksum, pipeline_version, run_id, computed_at)
-select r.kpi, r.metric_date, r.country, r.carrier, r.currency, r.numerator, r.denominator, r.value, r.unit,
-       r.status, r.source_event_count, r.source_checksum, %(pipeline_version)s, %(run_id)s, now()
+# Upsert sobre el unique (warehouse, client_id, week_start) del BRIEFING. Solo
+# actualiza si cambia algún recuento: reescribir la misma semana no toca
+# ninguna fila ni genera histórico.
+UPSERT_ROWS = """
+insert into reporting.weekly_warehouse_client_performance as t
+  (warehouse, client_id, week_start, inbound_units_count, outbound_orders_count, stockout_events_count,
+   discrepancy_events_count, discrepancy_rate, computed_at)
+select r.warehouse, r.client_id, r.week_start, r.inbound_units_count, r.outbound_orders_count,
+       r.stockout_events_count, r.discrepancy_events_count, r.discrepancy_rate, now()
 from jsonb_to_recordset(%(rows)s::jsonb) as r(
-  kpi text, metric_date date, country text, carrier text, currency text, numerator numeric, denominator numeric,
-  value numeric, unit text, status text, source_event_count integer, source_checksum text
+  warehouse text, client_id text, week_start date, inbound_units_count integer, outbound_orders_count integer,
+  stockout_events_count integer, discrepancy_events_count integer, discrepancy_rate numeric
 )
-on conflict (kpi, metric_date, country, carrier, currency) do update
-set numerator = excluded.numerator, denominator = excluded.denominator, value = excluded.value,
-    unit = excluded.unit, status = excluded.status, source_event_count = excluded.source_event_count,
-    source_checksum = excluded.source_checksum, pipeline_version = excluded.pipeline_version,
-    run_id = excluded.run_id, computed_at = excluded.computed_at, revision = t.revision + 1
-where (t.numerator, t.denominator, t.value, t.unit, t.status, t.source_checksum, t.pipeline_version)
+on conflict (warehouse, client_id, week_start) do update
+set inbound_units_count = excluded.inbound_units_count,
+    outbound_orders_count = excluded.outbound_orders_count,
+    stockout_events_count = excluded.stockout_events_count,
+    discrepancy_events_count = excluded.discrepancy_events_count,
+    discrepancy_rate = excluded.discrepancy_rate,
+    computed_at = excluded.computed_at
+where (t.inbound_units_count, t.outbound_orders_count, t.stockout_events_count, t.discrepancy_events_count)
       is distinct from
-      (excluded.numerator, excluded.denominator, excluded.value, excluded.unit, excluded.status,
-       excluded.source_checksum, excluded.pipeline_version)
+      (excluded.inbound_units_count, excluded.outbound_orders_count, excluded.stockout_events_count,
+       excluded.discrepancy_events_count)
 returning (xmax = 0) as inserted
 """
 
-# Combinaciones del día que ya no salen en el cálculo. El trigger de
+# Combinaciones de la semana que ya no salen en el cálculo. El trigger de
 # historial guarda lo borrado con el run_id de reporting.run_id.
 DELETE_OBSOLETE = """
-delete from reporting.executive_kpis_daily t
-where t.metric_date = %(day)s
+delete from reporting.weekly_warehouse_client_performance t
+where t.week_start = %(week)s
   and not exists (
-    select 1 from jsonb_to_recordset(%(rows)s::jsonb) as k(kpi text, country text, carrier text, currency text)
-    where k.kpi = t.kpi and k.country = t.country and k.carrier = t.carrier and k.currency = t.currency
+    select 1 from jsonb_to_recordset(%(rows)s::jsonb) as k(warehouse text, client_id text)
+    where k.warehouse = t.warehouse and k.client_id = t.client_id
   )
 """
 
-UPSERT_RUN_DAY = """
-insert into reporting.pipeline_run_days
-  (run_id, metric_date, status, events_extracted, events_after_dedupe, rows_written, source_checksum, quality)
-values (%(run_id)s, %(metric_date)s, %(status)s, %(events_extracted)s, %(events_after_dedupe)s, %(rows_written)s,
-        %(source_checksum)s, %(quality)s::jsonb)
-on conflict (run_id, metric_date) do update
+UPSERT_RUN_WEEK = """
+insert into reporting.pipeline_run_weeks
+  (run_id, week_start, status, events_extracted, events_after_dedupe, rows_written, source_checksum, coverage,
+   quality)
+values (%(run_id)s, %(week_start)s, %(status)s, %(events_extracted)s, %(events_after_dedupe)s, %(rows_written)s,
+        %(source_checksum)s, %(coverage)s::jsonb, %(quality)s::jsonb)
+on conflict (run_id, week_start) do update
 set status = excluded.status, events_extracted = excluded.events_extracted,
     events_after_dedupe = excluded.events_after_dedupe, rows_written = excluded.rows_written,
-    source_checksum = excluded.source_checksum, quality = excluded.quality, finished_at = now()
+    source_checksum = excluded.source_checksum, coverage = excluded.coverage, quality = excluded.quality,
+    finished_at = now()
 """
 
 
-def load_day(connection: psycopg.Connection, run_id: str, day: dict, rows: list[dict], quality: dict) -> dict:
-    """Carga un día en una transacción: upsert de sus filas, borrado de las
-    obsoletas y fila ``loaded`` en ``pipeline_run_days``. O entra el día
-    entero o no entra nada de ese día."""
+def load_week(connection: psycopg.Connection, run_id: str, week: dict, rows: list[dict], coverage: dict,
+              quality: dict) -> dict:
+    """Carga una semana en una transacción: upsert de sus filas, borrado de
+    las obsoletas y fila ``loaded`` en ``pipeline_run_weeks``. O entra la
+    semana entera o no entra nada de ella."""
     payload = json.dumps(rows)
     with connection.transaction():
         connection.execute("select set_config('reporting.run_id', %s, true)", (run_id,))
-        written = connection.execute(UPSERT_KPIS, {
-            "rows": payload, "run_id": run_id, "pipeline_version": config.PIPELINE_VERSION,
-        }).fetchall()
+        written = connection.execute(UPSERT_ROWS, {"rows": payload}).fetchall()
         inserted = sum(1 for (is_insert,) in written if is_insert)
-        deleted = connection.execute(DELETE_OBSOLETE, {"day": day["metric_date"], "rows": payload}).rowcount
-        connection.execute(UPSERT_RUN_DAY, {
-            "run_id": run_id, "metric_date": day["metric_date"], "status": "loaded",
-            "events_extracted": day["events_extracted"], "events_after_dedupe": day["events_after_dedupe"],
-            "rows_written": len(written), "source_checksum": day["source_checksum"], "quality": json.dumps(quality),
+        deleted = connection.execute(DELETE_OBSOLETE, {"week": week["week_start"], "rows": payload}).rowcount
+        connection.execute(UPSERT_RUN_WEEK, {
+            "run_id": run_id, "week_start": week["week_start"], "status": "loaded",
+            "events_extracted": week["events_extracted"], "events_after_dedupe": week["events_after_dedupe"],
+            "rows_written": len(written), "source_checksum": week["source_checksum"],
+            "coverage": json.dumps(coverage), "quality": json.dumps(quality),
         })
     return {"inserted": inserted, "updated": len(written) - inserted, "unchanged": len(rows) - len(written),
             "deleted": deleted}
 
 
-def record_failed_day(connection: psycopg.Connection, run_id: str, day: dict) -> None:
-    """Deja constancia del día cuya transacción falló por un error de datos.
-    Los errores de conexión no llegan aquí: no habría con qué escribir."""
+def record_failed_week(connection: psycopg.Connection, run_id: str, week: dict) -> None:
+    """Deja constancia de la semana cuya transacción falló por un error de
+    datos. Los errores de conexión no llegan aquí: no habría con qué escribir."""
     with connection.transaction():
-        connection.execute(UPSERT_RUN_DAY, {
-            "run_id": run_id, "metric_date": day["metric_date"], "status": "failed",
-            "events_extracted": day["events_extracted"], "events_after_dedupe": day["events_after_dedupe"],
-            "rows_written": 0, "source_checksum": day["source_checksum"], "quality": "{}",
+        connection.execute(UPSERT_RUN_WEEK, {
+            "run_id": run_id, "week_start": week["week_start"], "status": "failed",
+            "events_extracted": week["events_extracted"], "events_after_dedupe": week["events_after_dedupe"],
+            "rows_written": 0, "source_checksum": week["source_checksum"], "coverage": "{}", "quality": "{}",
         })
 
 
@@ -282,34 +293,31 @@ def record_failed_day(connection: psycopg.Connection, run_id: str, day: dict) ->
 
 RUN_COLUMNS = (
     "run_id", "flow_name", "trigger", "requested_by", "window_start", "window_end", "started_at", "finished_at",
-    "status", "failed_stage", "last_completed_date", "events_extracted", "events_deduplicated", "events_invalid",
-    "rows_inserted", "rows_updated", "rows_unchanged", "rows_deleted", "late_days_detected", "source_max_timestamp",
+    "status", "failed_stage", "last_completed_week", "events_extracted", "events_deduplicated", "events_invalid",
+    "rows_inserted", "rows_updated", "rows_unchanged", "rows_deleted", "late_weeks_detected", "source_max_timestamp",
     "pipeline_version", "error_class", "error_message",
 )
 _RUN_SELECT = sql.SQL("select {} from reporting.pipeline_runs").format(
     sql.SQL(", ").join(sql.Identifier(column) for column in RUN_COLUMNS)
 )
 
-LATEST_KPI_DAY = """
-select metric_date, max(computed_at) as computed_at,
-       json_agg(json_build_object('kpi', kpi, 'country', country, 'status', status)) as statuses
-from reporting.executive_kpis_daily
-where metric_date = (select max(metric_date) from reporting.executive_kpis_daily)
-group by metric_date
+RUN_WEEKS = """
+select week_start, status, events_extracted, events_after_dedupe, rows_written, coverage, finished_at
+from reporting.pipeline_run_weeks where run_id = %(run_id)s order by week_start
 """
 
-RUN_DAYS = """
-select metric_date, status, events_extracted, events_after_dedupe, rows_written, source_checksum, quality, finished_at
-from reporting.pipeline_run_days where run_id = %(run_id)s order by metric_date
+LATEST_WEEK = "select max(week_start) as week_start from reporting.pipeline_run_weeks where status = 'loaded'"
+
+WEEK_LOADED = """
+select exists (select 1 from reporting.pipeline_run_weeks where status = 'loaded' and week_start = %(week)s) as loaded
 """
 
-KPI_ROWS = """
-select kpi, metric_date, country, carrier, currency, numerator, denominator, value, unit, status, revision,
-       computed_at
-from reporting.executive_kpis_daily
-where metric_date >= %(start)s and metric_date < %(end)s
-  and (%(country)s::text is null or country = %(country)s::text)
-order by metric_date, kpi, country, carrier, currency
+WEEK_ROWS = """
+select warehouse, client_id, inbound_units_count, outbound_orders_count, stockout_events_count,
+       discrepancy_events_count, discrepancy_rate
+from reporting.weekly_warehouse_client_performance
+where week_start = %(week)s
+order by warehouse, client_id
 """
 
 
@@ -327,32 +335,31 @@ def _one_run(connection: psycopg.Connection, where: str, params: dict | None = N
     return _plain(row) if row else None
 
 
-def read_status(dsn: str) -> dict:
-    """Última corrida, última completada, corrida activa y estado de los KPIs
-    del último día calculado."""
+def read_latest_runs(dsn: str) -> dict:
+    """Última corrida, última completada (con sus semanas y cobertura) y
+    corrida activa."""
     with connect(dsn, row_factory=dict_row) as connection:
-        latest = connection.execute(LATEST_KPI_DAY).fetchone()
+        last_completed = _one_run(connection, "where status = 'completed'")
+        if last_completed:
+            last_completed["weeks"] = connection.execute(RUN_WEEKS, {"run_id": last_completed["run_id"]}).fetchall()
         return {
             "last_run": _one_run(connection, ""),
-            "last_completed_run": _one_run(connection, "where status = 'completed'"),
+            "last_completed_run": last_completed,
             "active_run": _one_run(connection, "where status = 'running'"),
-            "latest_metric_date": latest["metric_date"] if latest else None,
-            "latest_computed_at": latest["computed_at"] if latest else None,
-            "statuses": latest["statuses"] if latest else [],
+            "latest_week_start": connection.execute(LATEST_WEEK).fetchone()["week_start"],
         }
 
 
-def read_run(dsn: str, run_id: str) -> dict | None:
+def read_week(dsn: str, week: date | None) -> tuple[date | None, list[dict] | None]:
+    """Filas de una semana calculada. Sin ``week``, la más reciente. Devuelve
+    ``(semana, None)`` si esa semana no se ha calculado nunca."""
     with connect(dsn, row_factory=dict_row) as connection:
-        run = _one_run(connection, "where run_id = %(run_id)s", {"run_id": run_id})
-        if run is None:
-            return None
-        run["days"] = connection.execute(RUN_DAYS, {"run_id": run_id}).fetchall()
-        return run
-
-
-def read_kpi_rows(dsn: str, start: date, end: date, country: str | None) -> list[dict]:
-    with connect(dsn, row_factory=dict_row) as connection:
-        rows = connection.execute(KPI_ROWS, {"start": start, "end": end, "country": country}).fetchall()
-    return [_plain(row) for row in rows]
+        if week is None:
+            week = connection.execute(LATEST_WEEK).fetchone()["week_start"]
+            if week is None:
+                return None, None
+        elif not connection.execute(WEEK_LOADED, {"week": week}).fetchone()["loaded"]:
+            return week, None
+        rows = connection.execute(WEEK_ROWS, {"week": week}).fetchall()
+    return week, [_plain(row) for row in rows]
 

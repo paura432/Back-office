@@ -1,83 +1,118 @@
-// Unit tests for src/services/reporting.ts (business performance dashboard).
+// Unit tests for src/services/reporting.ts (Weekly Warehouse & Client Performance Report).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { type KpiRow, cellFor, countriesOf, formatUpdated, formatValue, formatWeek, kpiTable, mondayOf, weekRange } from '../src/services/reporting.ts';
+import {
+  type LatestRuns,
+  type RunWeek,
+  type WeeklyEntry,
+  KPIS,
+  cellFor,
+  clientName,
+  coverageFor,
+  formatUpdated,
+  formatWeek,
+  kpiTable,
+  mondayOf,
+  shiftWeek,
+  untrackedSources,
+} from '../src/services/reporting.ts';
 
-const row = (overrides: Partial<KpiRow>): KpiRow => ({
-  kpi: 'shipments_total',
-  period_start: '2026-11-02',
-  period_end: '2026-11-09',
-  country: 'US',
-  carrier: 'all',
-  currency: 'n/a',
-  numerator: 55,
-  denominator: null,
-  value: 55,
-  unit: 'shipments',
-  status: 'ok',
-  days_covered: 7,
-  revision: 1,
-  computed_at: '2026-11-09T04:01:00Z',
+const entry = (overrides: Partial<WeeklyEntry>): WeeklyEntry => ({
+  warehouse: 'los_angeles',
+  client_id: 'fashion-co',
+  inbound_units_count: 4200,
+  outbound_orders_count: 980,
+  stockout_events_count: 3,
+  discrepancy_events_count: 2,
+  discrepancy_rate: 0.002,
   ...overrides,
 });
 
-test('weeks start on Monday (UTC) and the range ends after the current week', () => {
-  assert.equal(mondayOf(new Date('2026-11-13T22:30:00Z')).toISOString().slice(0, 10), '2026-11-09');
-  assert.equal(mondayOf(new Date('2026-11-09T00:00:00Z')).toISOString().slice(0, 10), '2026-11-09');
-  assert.equal(mondayOf(new Date('2026-11-15T23:59:00Z')).toISOString().slice(0, 10), '2026-11-09');
-  assert.deepEqual(weekRange(new Date('2026-11-13T10:00:00Z'), 8), {
-    start: '2026-09-21',
-    end: '2026-11-16',
-    lastCompleteWeek: '2026-11-02',
-  });
+test('KPI labels are the names of the BRIEFING', () => {
+  assert.deepEqual(
+    KPIS.map((kpi) => kpi.label),
+    ['Inbound Volume', 'Outbound Throughput', 'Stockout Frequency', 'Discrepancy Rate'],
+  );
 });
 
-test('week labels show the last day, not the exclusive end', () => {
-  assert.equal(formatWeek('2026-11-02', '2026-11-09'), '2 – 8 Nov 2026');
-  assert.equal(formatWeek('2026-09-28', '2026-10-05'), '28 Sep – 4 Oct 2026');
-  assert.equal(formatWeek('2025-12-29', '2026-01-05'), '29 Dec 2025 – 4 Jan 2026');
-  assert.equal(formatUpdated('2026-11-13T04:02:31.5Z'), '13 Nov 2026, 04:02 UTC');
+test('weeks start on Monday (UTC) and move in whole weeks', () => {
+  assert.equal(mondayOf(new Date('2026-11-13T22:30:00Z')), '2026-11-09');
+  assert.equal(mondayOf(new Date('2026-11-09T00:00:00Z')), '2026-11-09');
+  assert.equal(mondayOf(new Date('2026-11-15T23:59:00Z')), '2026-11-09');
+  assert.equal(shiftWeek('2026-11-02', -1), '2026-10-26');
+  assert.equal(shiftWeek('2026-12-28', 1), '2027-01-04');
 });
 
-test('values are formatted for a business reader', () => {
-  assert.equal(formatValue(row({ value: 1234 })).text, '1,234');
-  assert.equal(formatValue(row({ kpi: 'on_time_delivery_rate', value: 0.775862, unit: 'ratio' })).text, '77.6 %');
-  assert.equal(formatValue(row({ kpi: 'shipping_cost_total', value: 1239.38, currency: 'USD' })).text, '$1,239.38');
-  assert.equal(formatValue(row({ kpi: 'shipping_cost_total', value: 906.1, currency: 'EUR' })).text, '€906.10');
-  assert.equal(formatValue(row({ kpi: 'shipping_cost_per_kg', value: 3.521466, currency: 'USD' })).text, '$3.52 / kg');
-  assert.equal(formatValue(row({ kpi: 'customer_satisfaction_avg', value: 4.0667 })).text, '4.1 / 5');
+test('week labels show Monday to Sunday', () => {
+  assert.equal(formatWeek('2026-11-02'), '2 – 8 Nov 2026');
+  assert.equal(formatWeek('2026-09-28'), '28 Sep – 4 Oct 2026');
+  assert.equal(formatWeek('2025-12-29'), '29 Dec 2025 – 4 Jan 2026');
+  assert.equal(formatUpdated('2026-11-30T04:02:11Z'), '30 Nov 2026, 04:02 UTC');
 });
 
-test('missing figures say why instead of showing a zero', () => {
-  assert.equal(formatValue(row({ status: 'not_instrumented', value: null })).text, 'Not tracked yet');
-  assert.equal(formatValue(row({ status: 'capture_gap', value: null })).text, 'Incomplete data');
-  assert.equal(formatValue(row({ kpi: 'return_rate', status: 'no_activity', value: null })).text, 'No activity');
-  assert.equal(formatValue(row({ status: 'no_activity', value: 0 })).text, '0');
+test('client ids read as brand names', () => {
+  assert.equal(clientName('fashion-co'), 'Fashion Co');
+  assert.equal(clientName('electrobrand'), 'Electrobrand');
 });
 
-test('costs in two currencies stay apart and revised figures are flagged', () => {
-  const cell = cellFor([
-    row({ kpi: 'shipping_cost_total', value: 10, currency: 'USD' }),
-    row({ kpi: 'shipping_cost_total', value: 3, currency: 'EUR', revision: 2 }),
-  ]);
-  assert.equal(cell.text, '$10.00 · €3.00');
-  assert.equal(cell.revised, true);
-  assert.equal(cellFor([row({}), row({ status: 'capture_gap', value: null })]).status, 'capture_gap');
+test('counts and the discrepancy rate are formatted for a business reader', () => {
+  assert.equal(cellFor('inbound_units_count', entry({}), 'ok').text, '4,200');
+  const rate = cellFor('discrepancy_rate', entry({}), 'ok');
+  assert.equal(rate.text, '0.2 %');
+  assert.equal(rate.note, '2 discrepancies for 980 outbound orders.');
 });
 
-test('a KPI table has the newest week first and one column per country', () => {
-  const rows = [
-    row({ country: 'ES', value: 40 }),
-    row({ country: 'unknown', value: 1 }),
-    row({ period_start: '2026-11-09', period_end: '2026-11-16', days_covered: 4, value: 20 }),
-    row({ value: 55 }),
-    row({ kpi: 'return_rate', value: 0.1 }),
-    row({ country: 'FR', value: 2 }),
+test('a rate without outbound orders says so instead of showing 0 %', () => {
+  const cell = cellFor('discrepancy_rate', entry({ outbound_orders_count: 0, discrepancy_events_count: 1, discrepancy_rate: 0 }), 'ok');
+  assert.equal(cell.text, 'No orders');
+  assert.equal(cell.kind, 'empty');
+});
+
+test('missing figures are explained, never shown as 0', () => {
+  assert.equal(cellFor('stockout_events_count', undefined, 'not_instrumented').text, 'Not tracked yet');
+  assert.equal(cellFor('stockout_events_count', entry({ stockout_events_count: 0 }), 'not_instrumented').text, 'Not tracked yet');
+  assert.equal(cellFor('outbound_orders_count', undefined, 'capture_gap').text, 'No data received');
+  assert.equal(cellFor('outbound_orders_count', undefined, 'no_activity').text, '—');
+  assert.equal(cellFor('outbound_orders_count', undefined, undefined).text, '—');
+  // With figures, a capture gap at another moment does not hide them.
+  assert.equal(cellFor('outbound_orders_count', entry({ outbound_orders_count: 5 }), 'capture_gap').text, '5');
+});
+
+test('each KPI is a table with one row per client and one column per warehouse', () => {
+  const entries = [
+    entry({ client_id: 'fashion-co', warehouse: 'zaragoza', outbound_orders_count: 12 }),
+    entry({ client_id: 'beautylab', warehouse: 'los_angeles', outbound_orders_count: 7 }),
+    entry({ client_id: 'fashion-co', warehouse: 'los_angeles', outbound_orders_count: 30 }),
   ];
-  assert.deepEqual(countriesOf(rows), ['US', 'ES', 'FR', 'unknown']);
-  const table = kpiTable(rows, 'shipments_total');
-  assert.deepEqual(table.countries, ['US', 'ES', 'FR', 'unknown']);
-  assert.deepEqual(table.weeks.map((week) => [week.label, week.daysCovered]), [['9 – 15 Nov 2026', 4], ['2 – 8 Nov 2026', 7]]);
-  assert.deepEqual(Object.keys(table.weeks[0].cells), ['US']);
-  assert.equal(table.weeks[1].cells.ES.text, '40');
+  const table = kpiTable(entries, 'outbound_orders_count');
+  assert.deepEqual(table.clients, ['beautylab', 'fashion-co']);
+  assert.deepEqual(
+    table.rows.map((row) => [row.name, row.cells.los_angeles.text, row.cells.zaragoza.text]),
+    [
+      ['Beautylab', '7', '—'],
+      ['Fashion Co', '30', '12'],
+    ],
+  );
+});
+
+test('coverage of the week comes from the latest completed run', () => {
+  const week: RunWeek = {
+    week_start: '2026-11-23',
+    coverage: {
+      los_angeles: { stock_threshold_triggered: 'not_instrumented', outbound_order_created: 'ok' },
+      zaragoza: { stock_threshold_triggered: 'not_instrumented', outbound_order_created: 'capture_gap' },
+    },
+  };
+  const latest: LatestRuns = {
+    last_run: { status: 'completed', started_at: '2026-11-30T04:00:00Z', finished_at: '2026-11-30T04:00:05Z' },
+    last_completed_run: { status: 'completed', started_at: '', finished_at: '2026-11-30T04:00:05Z', weeks: [week] },
+    latest_week_start: '2026-11-23',
+    data_freshness_hours: 1,
+  };
+  assert.equal(coverageFor(latest, '2026-11-23'), week);
+  assert.equal(coverageFor(latest, '2026-11-16'), undefined);
+  assert.deepEqual(untrackedSources(week), ['stock_threshold_triggered']);
+  const table = kpiTable([entry({ client_id: 'fashion-co' })], 'stockout_events_count', week);
+  assert.equal(table.rows[0].cells.los_angeles.text, 'Not tracked yet');
+  assert.equal(kpiTable([entry({})], 'outbound_orders_count', week).rows[0].cells.zaragoza.text, 'No data received');
 });
