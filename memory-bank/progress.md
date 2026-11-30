@@ -275,6 +275,15 @@ deliberadamente tras `down`.
 - Verificado: `tests/pipelines` 62 passed y 9 skipped; dos fallos introducidos a propósito (un fold que solapa y un rolling hacia el futuro) hacen fallar los tests nuevos; `train_sales_forecast.py` reproduce byte a byte sus salidas tras el refactor.
 - Pendiente: el enunciado pide que el test pase en CI, pero el repositorio no tiene CI (no hay `.github/workflows`) y añadirlo necesita autorización. También aplicar la acción correctiva en un PR aparte y medirla una vez sobre 2024-2025.
 
+## Trabajo nocturno de telemetría (2026-11-30)
+
+- Enunciado «Procesos en Segundo Plano» (`ai-eng-cronjobs`, ticket DEV-53) pegado en la sesión, junto con la solución de referencia del syllabus. Rama `feature/nightly-export-cronjob` desde `main` (`777e0c2`); se entrega en este monorepo, como pide el enunciado.
+- Código: migración `20261130120000_create_job_runs.sql` (`public.job_runs` con `target_date` obligatorio, índices `(job_name, target_date)` y `(job_name, status)`, índice único parcial de una fila `processing` por trabajo, RLS y rol `job_runner_writer`); `services/job_runner/` (transiciones y consultas de estado); `scripts/nightly_export.py` (CSV de backup en `data/raw/`, pipeline como subproceso con `--start D --end D+1`, `TARGET_DATE`, logs UTC); `scripts/nightly_export.sh` y `scripts/nightly_export.cron` (crontab del sistema a las 02:00); tests en `tests/jobs/`.
+- Decisiones: el candado es el estado `processing` y el índice único parcial lo hace atómico; `SIGTERM` deja la fila en `failed`; las filas `pending`/`processing` de más de 6 h se cierran como `failed` al arrancar; `TARGET_DATE` de hoy o futura se rechaza; los CSV y el log del cron no se versionan.
+- Verificado: `tests/jobs` 21 passed contra `telemetry_test` (los 19 iniciales, tres veces seguidas; 11 passed y 10 skipped sin base de datos); `tests/pipelines` sin cambios (62 passed, 9 skipped sin base de test). Ejecuciones reales sobre `postgres` con el pipeline real: éxito, duplicado, dos instancias a la vez, fallo forzado y fecha por defecto. Evidencias en `data/eval/nightly_export/`.
+- La migración se aplicó en local con `supabase migration up` y a mano en `telemetry_test`. Rol de login local nuevo `trackflow_nightly_local`; sus DSN están en `.env.nightly` (ignorado).
+- Pendiente: instalar la entrada en el crontab del usuario (el clasificador de permisos no dejó hacerlo desde la sesión). Tras mergear #15 y #17, `main` se fusionó en esta rama (conflictos solo en `tests/README.md` y este archivo) y el trabajo se volvió a ejecutar con el pipeline del BRIEFING.
+
 ## Diseño del pipeline rehecho sobre el BRIEFING (2026-11-30)
 
 - El profesor rechazó la Parte 1 (#10): el BRIEFING de data pipelines sí existe en el syllabus de 4Geeks (`content/contexts/06-telemetry-data-pipelines/data-pipelines/trackflow-BRIEFING.es.md`), no en el monorepo. Rama `feature/business-pipeline-design-briefing` desde `main` (`777e0c2`).

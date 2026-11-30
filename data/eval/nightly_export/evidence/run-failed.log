@@ -1,0 +1,4 @@
+2026-11-30T18:18:52Z INFO nightly_export status=processing run_id=3 target_date=2026-11-05
+2026-11-30T18:18:52Z INFO nightly_export status=exported run_id=3 target_date=2026-11-05 rows=0 file=data/raw/telemetry_2026-11-05.csv
+2026-11-30T18:18:52Z ERROR nightly_export status=failed run_id=3 target_date=2026-11-05 error="RuntimeError: pipeline exit code 1: forced failure for the PR evidence"
+exit=1

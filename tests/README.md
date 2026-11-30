@@ -22,3 +22,13 @@ uv run --project data/pipelines python -m pytest tests/pipelines                
 | `test_sales_forecast.py` | Sales forecast: 8-year / 2-year split with no leakage between sets, causal lag and rolling features, dataset checks against the BRIEFING | No |
 
 `inventory_events.py` builds the in-memory events: rows shaped like `public.telemetry_events` whose `tags` carry the minimum inventory fields of the telemetry BRIEFING (`warehouse`, `client_id`, `product_id`, `product_category`, `quantity`) plus `order_id`. Details: `data/pipelines/PIPELINE_DESIGN.md` §9.
+
+## `tests/jobs/`
+
+Tests of the nightly job (`scripts/nightly_export.py`) and of `services/job_runner`. The script is launched as a separate process, as cron does, with a stand-in pipeline command and the CSV in a temporary folder:
+
+```sh
+uv run --project data/pipelines --frozen --extra dev python -m pytest tests/jobs
+```
+
+Without a database only the pure checks run (target date in UTC, `TARGET_DATE`, CSV path, pipeline command, no FastAPI import, unreachable database, invalid `TARGET_DATE`). With `JOB_RUNNER_TEST_DSN` (login role granted `job_runner_writer` and `telemetry_reader`) and `JOB_RUNNER_TEST_ADMIN_DSN` (role with BYPASSRLS) on `telemetry_test`, they also cover the full state machine, the CSV contents, same-day duplicates, an existing CSV, a failing pipeline, `SIGTERM`, the `processing` lock, two simultaneous instances and stale rows.
