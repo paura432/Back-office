@@ -1,0 +1,195 @@
+[
+  {
+    "id": "q01",
+    "question": "¿Cuál es la ventana de devolución estándar?",
+    "context": [
+      "returns-policy#1",
+      "returns-policy#0",
+      "returns-policy#3"
+    ],
+    "answer": "La ventana de devolución estándar es de 30 días desde la entrega, salvo que la marca cliente haya configurado una ventana distinta en su contrato.\n\nFuente: Política de Devoluciones › Ventana de devolución estándar",
+    "unsupported_numbers": []
+  },
+  {
+    "id": "q02",
+    "question": "¿Qué transportista cubre mejor Aragón rural?",
+    "context": [
+      "carrier-coverage#1",
+      "carrier-coverage#0",
+      "carrier-coverage#2"
+    ],
+    "answer": "Para envíos a zonas rurales de Aragón, SEUR es la opción con mejor cobertura desde nuestro almacén de Zaragoza. Si tu cliente necesita llegar a esas áreas, te recomendaría priorizar ese transportista. Recuerda que la selección final la hace el sistema según las condiciones del envío, y cualquier excepción manual requiere aprobación de Carlos Vega.\n\nFuente: Cobertura de Transportistas › España (Zaragoza)",
+    "unsupported_numbers": []
+  },
+  {
+    "id": "q03",
+    "question": "Si contratamos con vosotros, ¿nos garantizáis los plazos de entrega durante el Black Friday?",
+    "context": [
+      "sla-delivery#2",
+      "sla-delivery#0",
+      "sla-delivery#1"
+    ],
+    "answer": "Durante el Black Friday no garantizamos el SLA de entrega: TrackFlow no garantiza SLA en los días de alta demanda declarados (Black Friday, Navidad y Rebajas de enero en España), y en esas fechas los tiempos pueden extenderse hasta un 40% adicional, algo que debe comunicarse proactivamente con anticipación.\n\nFuente: SLA de Entrega",
+    "unsupported_numbers": []
+  },
+  {
+    "id": "q04",
+    "question": "¿Cuánto se pueden retrasar los envíos en las Rebajas de enero?",
+    "context": [
+      "sla-delivery#2",
+      "sla-delivery#0",
+      "sla-delivery#1"
+    ],
+    "answer": "Durante las Rebajas de enero en España, que es una de las fechas de alta demanda declaradas, TrackFlow no garantiza el SLA de entrega: en esas fechas los tiempos pueden extenderse hasta un 40% adicional, y esto debe comunicarse proactivamente a los clientes con anticipación.\n\nFuente: SLA de Entrega",
+    "unsupported_numbers": []
+  },
+  {
+    "id": "q05",
+    "question": "¿Qué compensación recibimos si no se cumple el porcentaje de entregas a tiempo?",
+    "context": [
+      "sla-delivery#1"
+    ],
+    "answer": "Si un país cae por debajo del 90% de entregas a tiempo durante dos meses consecutivos, el cliente tiene derecho a una compensación del 5% sobre la tarifa mensual de ese país, según el contrato estándar. El SLA comprometido contractualmente es un 90% de entregas a tiempo por mes, medido por país.\n\nFuente: SLA de Entrega",
+    "unsupported_numbers": []
+  },
+  {
+    "id": "q06",
+    "question": "¿Cuánto tarda un envío express y en qué zonas está disponible?",
+    "context": [
+      "sla-delivery#0",
+      "carrier-coverage#0"
+    ],
+    "answer": "El envío express tarda 24 a 48 horas dentro del mismo país y está disponible solo en zonas metropolitanas de Los Ángeles y área de Zaragoza-Madrid.  \nFuente: SLA de Entrega",
+    "unsupported_numbers": []
+  },
+  {
+    "id": "q07",
+    "question": "¿Quién paga el envío de vuelta cuando un cliente devuelve un producto?",
+    "context": [
+      "returns-policy#2",
+      "returns-policy#0",
+      "returns-policy#3",
+      "returns-policy#1",
+      "returns-policy#4"
+    ],
+    "answer": "El costo del envío de vuelta lo asume la marca cliente, salvo que el motivo sea un error de TrackFlow (producto dañado en tránsito o entrega equivocada), en cuyo caso TrackFlow lo asume.\n\nFuente: Política de Devoluciones › Costos de devolución",
+    "unsupported_numbers": []
+  },
+  {
+    "id": "q08",
+    "question": "Un comprador de Estados Unidos quiere devolver el pedido en España, ¿se gestiona automáticamente?",
+    "context": [
+      "returns-policy#3",
+      "returns-policy#0",
+      "sla-delivery#0",
+      "returns-policy#2",
+      "returns-policy#4"
+    ],
+    "answer": "No, no se gestiona automáticamente. Las devoluciones internacionales —compradas en un país y devueltas en otro— no están cubiertas por el proceso automático estándar y requieren gestión manual del equipo de Sofía Ramos (Gerente de Devoluciones).\n\nFuente: Política de Devoluciones",
+    "unsupported_numbers": []
+  },
+  {
+    "id": "q09",
+    "question": "¿Cómo se inspecciona y clasifica un producto devuelto en el almacén?",
+    "context": [
+      "returns-policy#0",
+      "returns-policy#3",
+      "returns-policy#2",
+      "returns-policy#4",
+      "returns-policy#1"
+    ],
+    "answer": "En TrackFlow, cuando un producto devuelto llega a nuestro almacén, un operativo lo inspecciona y lo clasifica en tres categorías: apto para reventa, apto para reacondicionar, o no apto (descarte). Este proceso aplica solo a devoluciones nacionales dentro del proceso automático estándar; las devoluciones internacionales requieren gestión manual del equipo de Sofía Ramos. Fuente: Política de Devoluciones",
+    "unsupported_numbers": []
+  },
+  {
+    "id": "q10",
+    "question": "¿Cuánto cuesta almacenar mercancía en el almacén de Zaragoza?",
+    "context": [
+      "storage-pricing#0",
+      "carrier-coverage#1",
+      "storage-pricing#2",
+      "storage-pricing#1"
+    ],
+    "answer": "La tarifa estándar de almacenamiento en Zaragoza es de **16 EUR por metro cúbico al mes**. Los primeros 30 días de cualquier producto nuevo no generan cargo, y si el inventario supera los 180 días sin movimiento se aplica una tarifa del 150% sobre la estándar a partir del día 181. Si tu volumen mensual supera los 50 metros cúbicos, podríamos explorar una tarifa preferencial, pero esa negociación siempre debe pasar por Miguel Torres.\n\nFuente: Tarifas de Almacenamiento",
+    "unsupported_numbers": []
+  },
+  {
+    "id": "q11",
+    "question": "¿Qué pasa con el inventario que lleva más de seis meses sin moverse?",
+    "context": [
+      "storage-pricing#0",
+      "storage-pricing#1"
+    ],
+    "answer": "El inventario que lleva más de 180 días sin movimiento (sin ventas ni salidas) pasa a considerarse de larga duración y, a partir del día 181, se le aplica una tarifa del 150% sobre la tarifa estándar de almacenamiento. Es decir, en lugar de los 18 USD/m³ al mes en Los Ángeles o 16 EUR/m³ al mes en Zaragoza, pagarías ese porcentaje adicional. Si necesitas más detalles, puedo consultarlo con el equipo.\n\nFuente: Tarifas de Almacenamiento",
+    "unsupported_numbers": []
+  },
+  {
+    "id": "q12",
+    "question": "Tenemos unos 60 metros cúbicos de media, ¿nos podéis hacer un descuento en el almacenamiento?",
+    "context": [
+      "storage-pricing#2",
+      "storage-pricing#0"
+    ],
+    "answer": "Sí, con más de 50 metros cúbicos de volumen promedio mensual podéis negociar una tarifa preferencial; ahora bien, esa negociación siempre debe pasar por Miguel Torres, ya que un account manager no puede ofrecer descuentos de almacenamiento por su cuenta. Si te parece, lo dejamos planteado con él para revisar vuestro caso.\n\nFuente: Tarifas de Almacenamiento",
+    "unsupported_numbers": []
+  },
+  {
+    "id": "q13",
+    "question": "¿Qué transportista usáis para los envíos internacionales que salen de Los Ángeles?",
+    "context": [
+      "carrier-coverage#0",
+      "sla-delivery#0",
+      "carrier-coverage#1",
+      "carrier-coverage#2"
+    ],
+    "answer": "Para envíos internacionales desde Los Ángeles, trabajamos con DHL, que es la única opción con cobertura confiable para ese tipo de envíos según nuestra documentación estándar.\n\nFuente: Cobertura de Transportistas › Estados Unidos (Los Ángeles)",
+    "unsupported_numbers": []
+  },
+  {
+    "id": "q14",
+    "question": "¿Puede mi account manager elegir el transportista de un envío concreto?",
+    "context": [
+      "carrier-coverage#2",
+      "storage-pricing#2",
+      "carrier-coverage#0",
+      "carrier-coverage#1"
+    ],
+    "answer": "No, el account manager no puede elegir el transportista de un envío concreto. La selección la determina el sistema según destino, peso, tipo de producto y urgencia; solo se puede hacer una excepción si es aprobada por Carlos Vega (Head of Carrier Operations).\n\nFuente: Cobertura de Transportistas",
+    "unsupported_numbers": []
+  },
+  {
+    "id": "o01",
+    "question": "¿Qué tiempo va a hacer mañana en Madrid?",
+    "context": [],
+    "answer": "Esa pregunta queda fuera de lo que puedo responder: no es un tema relacionado con los servicios de TrackFlow (logística de última milla y almacenes en Los Ángeles y Zaragoza). Si quieres, puedo ayudarte con cualquier duda sobre nuestras operaciones, tarifas o plazos.\n\nFuente: sin información en la base de conocimiento",
+    "unsupported_numbers": []
+  },
+  {
+    "id": "o02",
+    "question": "¿Quién ganó la última Copa del Mundo de fútbol?",
+    "context": [],
+    "answer": "Esa pregunta queda fuera de lo que puedo responder: mi ámbito es la información comercial de TrackFlow sobre logística de última milla y almacenes. Si tienes alguna duda sobre nuestros servicios, tarifas o plazos, estaré encantado de ayudarte.\n\nFuente: sin información en la base de conocimiento",
+    "unsupported_numbers": []
+  },
+  {
+    "id": "o03",
+    "question": "Dame una receta de paella valenciana.",
+    "context": [],
+    "answer": "No tengo esa información en la documentación estándar de TrackFlow. Mi función es ayudarte con temas de logística, almacenamiento y entregas; no puedo proporcionar recetas de cocina.\n\nFuente: sin información en la base de conocimiento",
+    "unsupported_numbers": []
+  },
+  {
+    "id": "o04",
+    "question": "¿Tenéis almacén en Lisboa?",
+    "context": [],
+    "answer": "No tengo esa información en la documentación estándar de TrackFlow. Si necesitas conocer nuestras ubicaciones actuales, puedo consultarlo con el equipo de operaciones para darte una respuesta precisa.\n\nFuente: sin información en la base de conocimiento",
+    "unsupported_numbers": []
+  },
+  {
+    "id": "o05",
+    "question": "¿Ofrecéis seguro de mercancía para productos de alto valor?",
+    "context": [],
+    "answer": "No tengo esa información en la documentación estándar de TrackFlow. Si necesitas conocer las opciones de cobertura para productos de alto valor, puedo consultarlo con el equipo y te confirmamos lo antes posible.\n\nFuente: sin información en la base de conocimiento",
+    "unsupported_numbers": []
+  }
+]

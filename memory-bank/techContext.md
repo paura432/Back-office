@@ -88,3 +88,9 @@ Los README locales definen la responsabilidad de cada carpeta y piden documentar
 
 - `scripts/train_sales_forecast.py` es un script uv con metadatos inline (PEP 723): sus dependencias (scikit-learn 1.9.1, statsmodels 0.15.0, scipy 1.18.1, pandas 3.1.1, numpy 2.5.5, matplotlib 3.11.2) están en el propio archivo y en `train_sales_forecast.py.lock`. Se ejecuta con `uv run scripts/train_sales_forecast.py` desde la raíz y añade la raíz a `sys.path` para importar `data.process`. No hay `pyproject.toml` en la raíz.
 - Las funciones de features, split y folds de validación cruzada (`data/process/sales_forecast_features.py`) solo dependen de pandas y numpy, así que sus tests corren con el entorno de `data/pipelines` sin añadirle dependencias. `scripts/evaluate_sales_forecast.py` importa `make_model` de `scripts/train_sales_forecast.py` (paquete de espacio de nombres `scripts`, con la raíz en `sys.path`) para evaluar exactamente el mismo modelo.
+
+## RAG comercial (2026-12-14)
+
+- Qdrant 1.20.3 corre en Compose (`qdrant`, volumen `qdrant_data`, puerto 6333 solo en loopback); la API lo usa en `http://qdrant:6333`. Colección `trackflow_knowledge`, coseno, 1024 dimensiones.
+- LLM: gateway de 4Geeks `https://llm.4geeks.ai/v1`, compatible con OpenAI, con el SDK `openai` 3.69.0. Embeddings y generación son modelos distintos y se configuran por separado (`RAG_EMBEDDING_MODEL`, `RAG_GENERATION_MODEL`).
+- `data/process/rag.py` (indexación) y `data/pipelines/rag.py` (recuperación y generación) se importan como paquetes desde la raíz, como el resto del pipeline; `services/knowledge` se monta en `/repo` como `services/reporting`. Tests sin servicios externos con `QdrantClient(":memory:")`.

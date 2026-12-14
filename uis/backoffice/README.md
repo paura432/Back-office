@@ -2,7 +2,7 @@
 
 ## Objective
 
-An internal, frontend-only operations dashboard for TrackFlow. It provides a structured view of the warehouse, carrier, reverse-logistics, customer-experience, and technology areas and summarizes documented operational needs. The root route `/` is a static context overview: no live operational data is shown, and status labels describe needs in `CONTEXT.md` rather than live alerts. `/reporting` is the business performance dashboard for the executive team and `/telemetry` the technical telemetry report, both described below.
+An internal, frontend-only operations dashboard for TrackFlow. It provides a structured view of the warehouse, carrier, reverse-logistics, customer-experience, and technology areas and summarizes documented operational needs. The root route `/` is a static context overview: no live operational data is shown, and status labels describe needs in `CONTEXT.md` rather than live alerts. `/reporting` is the business performance dashboard for the executive team, `/telemetry` the technical telemetry report and `/knowledge` the sales knowledge assistant, all described below.
 
 ## Stack
 
@@ -34,7 +34,7 @@ contract in `docs/telemetry/event-schemas.json`. It batches events in memory
 backoff, and uses `sendBeacon` when the page is hidden or closed.
 `app/telemetry-reporter.tsx` captures `page_viewed`, `frontend_error_occurred`
 and `web_vitals_measured`; `BackendStatus` reports failed `/api/status` calls.
-`routeTemplate` knows the static routes `/`, `/telemetry` and `/reporting`; anything else is
+`routeTemplate` knows the static routes `/`, `/telemetry`, `/reporting` and `/knowledge`; anything else is
 reported as `<unmatched>`. Copy `.env.example` to `.env.local` to set `NEXT_PUBLIC_TELEMETRY_ENDPOINT`
 (default `/api/telemetry/events`, same-origin via the `/api` rewrite). Details,
 pending events and evidence: `docs/telemetry/frontend-capture.md`.
@@ -77,3 +77,7 @@ From the repository root, `docker compose up --build -d --wait` starts both
 frontends in one supervised `ui` container. Dependencies and `.next` caches are
 isolated in named volumes; sources are bind-mounted. `docker compose down` stops
 the development stack.
+
+## Sales knowledge assistant
+
+`/knowledge` (`app/knowledge/`) lets account managers ask in natural language about the standard terms of TrackFlow (delivery SLA, returns, carriers, storage pricing) and shows the answer of `POST /api/knowledge/query` (`services/knowledge`), written by the generation model from the RAG knowledge base, with its `Fuente:` line shown apart. It has four example questions from the RAG BRIEFING, a loading state that disables the button, and an error state with a retry button: a 503, a network failure or a 200 with no text are errors, never a blank answer. Light and dark mode follow `prefers-color-scheme` with page-scoped colors built on the existing palette. The page is in Spanish because the assistant and its corpus are (`language: es`). Client helpers in `src/services/knowledge.ts`, tested in `tests/knowledge.test.ts`. Design and captures: `docs/rag/rag-design.md`.

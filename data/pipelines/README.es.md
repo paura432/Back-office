@@ -7,6 +7,10 @@ Cada subcarpeta o archivo dentro de `data/pipelines/` debe representar **un pipe
 - **Propósito principal**: unificar en un único lugar la lógica de movimiento y transformación de datos que soporta las aplicaciones y analíticas de la compañía.
 - **Recomendación**: documenta aquí los pipelines que vayas añadiendo, describiendo su objetivo, orígenes/destinos de datos, dependencias y cómo ejecutarlos en desarrollo, pruebas y producción.
 
+## `rag.py` — asistente comercial (RAG)
+
+Recuperación y generación del asistente del Hito 7: `retrieve()` (top-k de Qdrant filtrado por `min_score`), `generate_answer()` (prompt con la voz de un account manager de TrackFlow + modelo de generación de 4Geeks) y `query()` = `retrieve()` + `generate_answer()`, la única entrada que usa `POST /knowledge/query`. La indexación está en `data/process/rag.py`. Diseño y evaluación: [`docs/rag/rag-design.md`](../../docs/rag/rag-design.md).
+
 ## `business_performance` — pipeline de desempeño de negocio
 
 Calcula, a partir de `public.telemetry_events`, el «Reporte Semanal de Desempeño por Almacén y Cliente» del BRIEFING de data pipelines y lo guarda en `reporting.weekly_warehouse_client_performance`: una fila por almacén, cliente y semana ISO con el volumen de entrada, el throughput de salida, la frecuencia de quiebre de stock y la tasa de discrepancia. El diseño está en [`PIPELINE_DESIGN.md`](PIPELINE_DESIGN.md); su §9 resume la implementación, los subflows, los tests y el dashboard `/reporting` del backoffice.

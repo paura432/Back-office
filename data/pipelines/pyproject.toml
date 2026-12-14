@@ -10,6 +10,8 @@ dependencies = [
     "psycopg[binary]==3.2.6",
     # prefect server start (3.4.5) lo importa en prefect/workers/base.py, pero solo lo declara para Python < 3.10.
     "importlib-metadata==8.7.0",
+    "qdrant-client==1.20.1",
+    "openai==3.69.0",
 ]
 
 [project.optional-dependencies]

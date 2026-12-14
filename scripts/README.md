@@ -43,3 +43,11 @@ TARGET_DATE=2026-11-06 uv run --project data/pipelines --frozen python scripts/n
 Variables: `JOB_RUNNER_DATABASE_DSN` (login role granted `job_runner_writer` and `telemetry_reader`), the pipeline's `BUSINESS_PERFORMANCE_SOURCE_DSN` and `BUSINESS_PERFORMANCE_REPORTING_DSN`, optional `TARGET_DATE`, and for tests `NIGHTLY_EXPORT_PIPELINE_CMD` (another pipeline command, with `{target_date}` and `{next_date}`) and `NIGHTLY_EXPORT_RAW_DIR`.
 
 **Trigger:** the OS crontab, every day at 02:00 (`scripts/nightly_export.cron`), through `scripts/nightly_export.sh`, which moves to the repository root, loads `.env.nightly` (ignored by git) and runs the script with `uv`. Tests: `tests/jobs/`.
+
+## `evaluate_rag_retrieval.py`
+
+Retrieval evaluation of the sales knowledge assistant (RAG): Recall@3 of `data/eval/test-queries.json` against the Qdrant collection `trackflow_knowledge`, similarity scores of the out-of-scope questions (used to choose `min_score`) and, with `--answers`, the generated answers with a check that every figure in them appears in the retrieved chunks. It runs with the pipeline environment and needs Qdrant and `GEEKS_LLM_API_KEY`; exits 1 if Recall@3 is below the BRIEFING's 80 %. Output in `data/eval/rag/`:
+
+```sh
+uv run --project data/pipelines python scripts/evaluate_rag_retrieval.py --setup --answers
+```

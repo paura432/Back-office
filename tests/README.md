@@ -32,3 +32,13 @@ uv run --project data/pipelines --frozen --extra dev python -m pytest tests/jobs
 ```
 
 Without a database only the pure checks run (target date in UTC, `TARGET_DATE`, CSV path, pipeline command, no FastAPI import, unreachable database, invalid `TARGET_DATE`). With `JOB_RUNNER_TEST_DSN` (login role granted `job_runner_writer` and `telemetry_reader`) and `JOB_RUNNER_TEST_ADMIN_DSN` (role with BYPASSRLS) on `telemetry_test`, they also cover the full state machine, the CSV contents, same-day duplicates, an existing CSV, a failing pipeline, `SIGTERM`, the `processing` lock, two simultaneous instances and stale rows.
+
+## `tests/pipelines/test_rag.py`
+
+Unit tests of the sales knowledge assistant (`data/process/rag.py` and `data/pipelines/rag.py`), with no live services: Qdrant runs in the client's in-memory mode (`QdrantClient(":memory:")`) and the 4Geeks LLM gateway is a fake that records what it receives.
+
+```sh
+uv run --project data/pipelines python -m pytest tests/pipelines/test_rag.py
+```
+
+They cover `retrieve()` (results below `min_score` are dropped, fewer than `k` or none can come back, plain payload dicts, `RAG_MIN_SCORE`, Qdrant down → `KnowledgeBaseUnavailable`), `query()` / `generate_answer()` (returns the model output and never raw chunk text, is `retrieve()` + `generate_answer()`, prompt with context, sources and the sales voice, empty context still goes through the model, generation and embedding models are different), chunking (at least 3 chunks per BRIEFING document, no paragraph or list item split, deterministic IDs), `setup()` (idempotent, removes stale chunks, recreates the collection when the dimension changes) and the consistency of `data/eval/test-queries.json`.
