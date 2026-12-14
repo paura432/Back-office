@@ -20,6 +20,18 @@ services:
     networks:
       - trackflow-net
 
+  qdrant:
+    # Base de conocimiento del asistente comercial (Hito 7, docs/rag/rag-design.md).
+    image: qdrant/qdrant:v1.20.3
+    init: true
+    ports:
+      - "127.0.0.1:${QDRANT_PORT:-6333}:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    stop_grace_period: 15s
+    networks:
+      - trackflow-net
+
   api:
     build:
       context: ./services
@@ -39,15 +51,26 @@ services:
       # backoffice (rol de login miembro de reporting_reader). Sin valor, esas rutas
       # responden 503 y el dashboard lo indica.
       REPORTING_READ_DATABASE_DSN: ${REPORTING_READ_DATABASE_DSN:-}
+      # POST /knowledge/query (services/knowledge): Qdrant de este Compose y el
+      # gateway LLM de 4Geeks. Sin GEEKS_LLM_API_KEY la ruta responde 503.
+      QDRANT_URL: http://qdrant:6333
+      GEEKS_LLM_BASE_URL: ${GEEKS_LLM_BASE_URL:-https://llm.4geeks.ai/v1}
+      GEEKS_LLM_API_KEY: ${GEEKS_LLM_API_KEY:-}
+      RAG_EMBEDDING_MODEL: ${RAG_EMBEDDING_MODEL:-}
+      RAG_GENERATION_MODEL: ${RAG_GENERATION_MODEL:-}
+      RAG_MIN_SCORE: ${RAG_MIN_SCORE:-}
     ports:
       - "127.0.0.1:${API_PORT:-8000}:8000"
     volumes:
       - ./services/api:/app
       - ./services/reporting:/repo/services/reporting:ro
+      - ./services/knowledge:/repo/services/knowledge:ro
       - ./data:/repo/data:ro
     depends_on:
       db:
         condition: service_healthy
+      qdrant:
+        condition: service_started
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
       interval: 5s
@@ -89,6 +112,7 @@ services:
 
 volumes:
   postgres_data:
+  qdrant_data:
   website_node_modules:
   backoffice_node_modules:
   website_next:

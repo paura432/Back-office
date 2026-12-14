@@ -9,6 +9,10 @@ Each subfolder or file under `data/pipelines/` should represent **one pipeline o
 
 > _Spanish version: [README.es.md](./README.es.md)._
 
+## `rag.py` — sales knowledge assistant (RAG)
+
+Retrieval and generation of the milestone 7 assistant: `retrieve()` (Qdrant top-k filtered by `min_score`), `generate_answer()` (prompt in the voice of a TrackFlow account manager + 4Geeks generation model) and `query()` = `retrieve()` + `generate_answer()`, the only entry point used by `POST /knowledge/query`. Indexing is in `data/process/rag.py`. Design and evaluation: [`docs/rag/rag-design.md`](../../docs/rag/rag-design.md).
+
 ## `business_performance` — business performance pipeline
 
 Builds the "Weekly Warehouse & Client Performance Report" of the TrackFlow data pipelines BRIEFING from `public.telemetry_events` and stores it in `reporting.weekly_warehouse_client_performance`: one row per warehouse, client and ISO week with inbound volume, outbound throughput, stockout frequency and discrepancy rate. Design and implementation notes: [`PIPELINE_DESIGN.md`](PIPELINE_DESIGN.md) (section 9 covers the implementation, the subflows, the tests and the `/reporting` dashboard in the backoffice). The full guide (database roles, variables, synthetic data, tests and versions) is in [README.es.md](./README.es.md).

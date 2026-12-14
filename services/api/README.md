@@ -155,6 +155,16 @@ its database tests only when `REPORTING_TEST_PIPELINE_DSN` (login role with
 `reporting_writer`) and `REPORTING_TEST_READER_DSN` (login role with
 `reporting_reader`) point at the test database.
 
+## Knowledge base (RAG)
+
+`main.py` also mounts `POST /knowledge/query` from `services/knowledge/`, which
+calls `query()` in `data/pipelines/rag.py` (Qdrant + the 4Geeks LLM gateway).
+Compose starts Qdrant, mounts `services/knowledge` read-only under `/repo` and
+passes `GEEKS_LLM_API_KEY` and the `RAG_*` variables from `.env`; without the key
+the route answers 503. Index the corpus once with
+`uv run --project data/pipelines python -m data.process.rag` from the repository
+root. Details in `services/knowledge/README.md` and `docs/rag/rag-design.md`.
+
 ## Local Development
 
 Requires Python 3.12 and uv 0.6.17 or compatible newer version:
@@ -173,8 +183,8 @@ dependency, edit `pyproject.toml` and run the pinned project uv version's
 ## Docker Development
 
 From the repository root, run `docker compose up --build -d`. Compose installs
-locked dependencies automatically, mounts this directory (plus `services/reporting`
-and `data` read-only under `/repo`) and runs Uvicorn with `--reload`. The virtual environment is outside the bind mount at `/opt/venv`.
+locked dependencies automatically, mounts this directory (plus `services/reporting`,
+`services/knowledge` and `data` read-only under `/repo`) and runs Uvicorn with `--reload`. The virtual environment is outside the bind mount at `/opt/venv`.
 
 The service is available internally at `http://api:8000/health` and locally at
 `http://localhost:8000/health`. Browser clients use `/api/health` on either Next.js

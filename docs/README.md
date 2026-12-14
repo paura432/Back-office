@@ -25,3 +25,8 @@ Existing website/backoffice screenshots were not overwritten.
 The Compose capture contains the backoffice proxy command but not its response;
 both frontend proxies were separately tested through live HTTP requests.
 Screenshots are historical visual evidence, not a substitute for executed checks.
+
+## RAG knowledge base
+
+- [`rag/rag-design.md`](rag/rag-design.md): design of the sales knowledge assistant (milestone 7): RAG process, chunking strategy, embedding practices, `min_score` tuning, evaluation and UI captures (`rag/screenshots/`).
+- [`company-knowledge-base/`](company-knowledge-base/README.md): the four BRIEFING source documents that `setup()` indexes, copied verbatim from the 4Geeks syllabus.

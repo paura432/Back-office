@@ -18,3 +18,9 @@ pipeline de desempeño de negocio, que monta `api/main.py`; su lógica está en
 `public.job_runs` de los trabajos nocturnos (`scripts/nightly_export.py`), que
 corren como proceso propio desde el crontab del sistema, fuera de la API. Ver
 [job_runner/README.es.md](job_runner/README.es.md).
+
+`knowledge/` tampoco es un servicio aparte: contiene el router `POST /knowledge/query`
+del asistente comercial (RAG), que monta `api/main.py`. Su lógica está en
+`data/pipelines/rag.py` y `data/process/rag.py`; Compose añade el servicio `qdrant`
+que necesita. Ver [knowledge/README.md](knowledge/README.md) y
+[`docs/rag/rag-design.md`](../docs/rag/rag-design.md).

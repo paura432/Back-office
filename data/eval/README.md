@@ -12,3 +12,8 @@ This folder is for **evaluation and validation**: evaluation datasets, golden se
 - `evaluation_report.md`: technical evaluation of the revenue forecast (`scripts/train_sales_forecast.py`) before staging: time-series cross-validation, learning curve, MAE/RMSE on training and validation, diagnosis (moderate overfitting) and the proposed corrective action. Generated numbers come from `scripts/evaluate_sales_forecast.py`.
 - `learning_curve.png`: training and validation error as the training window grows (validation year 2023).
 - `sales_forecast/`: results of the forecast on the 2024-2025 test years (`README.md`) and the cross-validation detail (`evaluation_cv.json`).
+
+## Knowledge base (RAG) evaluation
+
+- `test-queries.json`: 14 questions covering the four BRIEFING documents (two about peak demand), each with its expected chunk and a literal sentence of it, plus 5 questions the documentation does not answer.
+- `rag/`: output of `scripts/evaluate_rag_retrieval.py`: Recall@3 and similarity scores (`retrieval_eval.json`) and the generated answers with their figure check (`answers.json`). See `rag/README.md`.
