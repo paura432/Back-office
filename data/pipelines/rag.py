@@ -8,8 +8,9 @@ independientes:
   o ninguno).
 - ``generate_answer(question, context)``: arma el prompt con la voz de un
   account manager de TrackFlow y llama al modelo de generación.
-- ``query(question)``: ``retrieve()`` + ``generate_answer()``. Es lo único que
-  deben llamar la API y la UI.
+- ``query(question)``: ``retrieve()`` + ``generate_answer()``. Es lo que llama
+  ``POST /knowledge/query``. El agente LangGraph (``services/agent``) llama a
+  ``retrieve()`` y ``generate_answer()`` por separado, como dos nodos.
 
 La indexación (``setup``) y ``embed`` están en ``data/process/rag.py``. Diseño
 completo en ``docs/rag/rag-design.md``.

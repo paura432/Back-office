@@ -15,3 +15,4 @@ Esta carpeta está orientada a **evaluación y validación**: datasets de evalua
 
 - `test-queries.json`: 14 preguntas que cubren los cuatro documentos del BRIEFING (dos sobre picos de demanda), cada una con su chunk esperado y una frase literal de él, más 5 preguntas que la documentación no responde.
 - `rag/`: salida de `scripts/evaluate_rag_retrieval.py`: Recall@3 y puntuaciones de similitud (`retrieval_eval.json`) y las respuestas generadas con la revisión de sus cifras (`answers.json`). Ver `rag/README.md`.
+- `agent/`: casos de eval del agente LangGraph, traces de corridas reales (`scripts/export_agent_traces.py`) y la salida de `tests/pipelines/test_agent_evals.py`. Ver `agent/README.md`.

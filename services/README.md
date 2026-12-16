@@ -37,3 +37,8 @@ router of the sales knowledge assistant (RAG), mounted by `api/main.py`. Its log
 lives in `data/pipelines/rag.py` and `data/process/rag.py`; Compose adds the `qdrant`
 service it needs. See [knowledge/README.md](knowledge/README.md) and
 [`docs/rag/rag-design.md`](../docs/rag/rag-design.md).
+
+`agent/` is not a separate service either: it holds the LangGraph support agent
+(`POST /agent/query` and `GET /agent/traces/{trace_id}`), mounted by `api/main.py`.
+Its nodes call `retrieve()` and `generate_answer()` from `data/pipelines/rag.py`.
+See [agent/README.md](agent/README.md).

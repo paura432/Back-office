@@ -1,0 +1,50 @@
+{
+  "case_id": "a06-empty-question",
+  "exported_at": "2026-12-14T19:43:49+00:00",
+  "trace_id": "run-d133ac1920474aae9fbe4c861772945f",
+  "status": "error",
+  "question": "",
+  "answer": null,
+  "error": {
+    "node": "receive_question",
+    "code": "invalid_question",
+    "message": "The question is empty or too short."
+  },
+  "steps": [
+    {
+      "order": 1,
+      "node": "receive_question",
+      "status": "error",
+      "duration_ms": 0.0,
+      "output": {
+        "question_chars": 0,
+        "error": "invalid_question"
+      }
+    }
+  ],
+  "context": [],
+  "checkpoints": [
+    {
+      "checkpoint_id": "1f1f7f6a-ed84-6019-bfff-ea4af120577c",
+      "step": -1,
+      "source": "input",
+      "next": [
+        "__start__"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7f6a-ed85-6f1b-8000-5fceb847e6a8",
+      "step": 0,
+      "source": "loop",
+      "next": [
+        "receive_question"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7f6a-ed88-6421-8001-5a0d6f0133c4",
+      "step": 1,
+      "source": "loop",
+      "next": []
+    }
+  ]
+}

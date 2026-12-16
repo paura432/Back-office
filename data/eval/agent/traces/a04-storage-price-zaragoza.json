@@ -1,0 +1,127 @@
+{
+  "case_id": "a04-storage-price-zaragoza",
+  "exported_at": "2026-12-14T19:43:48+00:00",
+  "trace_id": "run-d32c1c242bc34ff7bee41e64feadf09a",
+  "status": "ok",
+  "question": "¿Cuánto cuesta almacenar mercancía en el almacén de Zaragoza?",
+  "answer": "La tarifa estándar de almacenamiento en Zaragoza es de **16 EUR por metro cúbico al mes**. Los primeros 30 días de cualquier producto nuevo en inventario no generan cargo (periodo de gracia). Si el inventario supera los 180 días sin movimiento, se aplica una tarifa de \"inventario de larga duración\" del **150% sobre la tarifa estándar** a partir del día 181. Para volúmenes superiores a 50 metros cúbicos mensuales se puede negociar una tarifa preferencial, pero eso requiere la aprobación de Miguel Torres.\n\nFuente: Tarifas de Almacenamiento",
+  "error": null,
+  "steps": [
+    {
+      "order": 1,
+      "node": "receive_question",
+      "status": "ok",
+      "duration_ms": 0.0,
+      "output": {
+        "question_chars": 61
+      }
+    },
+    {
+      "order": 2,
+      "node": "retrieve",
+      "status": "ok",
+      "duration_ms": 392.1,
+      "output": {
+        "chunks": 4,
+        "sources": [
+          {
+            "source_document": "storage-pricing",
+            "chunk_index": 0,
+            "section": "Tarifas de Almacenamiento"
+          },
+          {
+            "source_document": "carrier-coverage",
+            "chunk_index": 1,
+            "section": "Cobertura de Transportistas › España (Zaragoza)"
+          },
+          {
+            "source_document": "storage-pricing",
+            "chunk_index": 2,
+            "section": "Tarifas de Almacenamiento"
+          },
+          {
+            "source_document": "storage-pricing",
+            "chunk_index": 1,
+            "section": "Tarifas de Almacenamiento"
+          }
+        ]
+      }
+    },
+    {
+      "order": 3,
+      "node": "generate_answer",
+      "status": "ok",
+      "duration_ms": 7075.9,
+      "output": {
+        "answer_chars": 543,
+        "source_line": "Fuente: Tarifas de Almacenamiento"
+      }
+    }
+  ],
+  "context": [
+    {
+      "source_document": "storage-pricing",
+      "chunk_index": 0,
+      "section": "Tarifas de Almacenamiento",
+      "text": "Tarifas de Almacenamiento\nTrackFlow cobra almacenamiento a las marcas cliente según volumen ocupado, no según número de unidades:\n- Tarifa estándar: 18 USD por metro cúbico al mes (Los Ángeles) o 16 EUR por metro cúbico al mes (Zaragoza).\n- Los primeros 30 días de cualquier producto nuevo en inventario no generan cargo de almacenamiento (periodo de gracia).\n- Inventario con más de 180 días sin movimiento (sin ventas ni salidas) paga una tarifa de \"inventario de larga duración\" del 150% sobre la tarifa estándar, a partir del día 181."
+    },
+    {
+      "source_document": "carrier-coverage",
+      "chunk_index": 1,
+      "section": "Cobertura de Transportistas › España (Zaragoza)",
+      "text": "Cobertura de Transportistas › España (Zaragoza)\nEspaña (Zaragoza): MRW, SEUR, DHL, y dos transportistas locales de última milla en zona metropolitana de Zaragoza.\n- SEUR: mejor cobertura en zonas rurales de Aragón.\n- MRW: tarifas más competitivas para paquetes pequeños (menores a 2 kg).\n- Transportistas locales: solo disponibles dentro del área metropolitana de Zaragoza, no cubren el resto de España."
+    },
+    {
+      "source_document": "storage-pricing",
+      "chunk_index": 2,
+      "section": "Tarifas de Almacenamiento",
+      "text": "Tarifas de Almacenamiento\nClientes con más de 50 metros cúbicos de volumen promedio mensual pueden negociar una tarifa preferencial, pero esa negociación siempre debe pasar por Miguel Torres — un account manager no puede ofrecer descuentos de almacenamiento por su cuenta."
+    },
+    {
+      "source_document": "storage-pricing",
+      "chunk_index": 1,
+      "section": "Tarifas de Almacenamiento",
+      "text": "Tarifas de Almacenamiento\nEl cliente puede solicitar un reporte de antigüedad de inventario en cualquier momento a través de su account manager; este reporte no está automatizado actualmente para el cliente final, solo internamente."
+    }
+  ],
+  "checkpoints": [
+    {
+      "checkpoint_id": "1f1f7f6a-a297-6931-bfff-4c33c0fcc911",
+      "step": -1,
+      "source": "input",
+      "next": [
+        "__start__"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7f6a-a298-6e55-8000-68d0d4486db6",
+      "step": 0,
+      "source": "loop",
+      "next": [
+        "receive_question"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7f6a-a29a-6a93-8001-3de28df406c3",
+      "step": 1,
+      "source": "loop",
+      "next": [
+        "retrieve"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7f6a-a65a-6a50-8002-4b03485db136",
+      "step": 2,
+      "source": "loop",
+      "next": [
+        "generate_answer"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7f6a-e9d8-6655-8003-68d1f42a5663",
+      "step": 3,
+      "source": "loop",
+      "next": []
+    }
+  ]
+}

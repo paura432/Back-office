@@ -51,8 +51,8 @@ services:
       # backoffice (rol de login miembro de reporting_reader). Sin valor, esas rutas
       # responden 503 y el dashboard lo indica.
       REPORTING_READ_DATABASE_DSN: ${REPORTING_READ_DATABASE_DSN:-}
-      # POST /knowledge/query (services/knowledge): Qdrant de este Compose y el
-      # gateway LLM de 4Geeks. Sin GEEKS_LLM_API_KEY la ruta responde 503.
+      # POST /knowledge/query (services/knowledge) y /agent (services/agent): Qdrant
+      # de este Compose y el gateway LLM de 4Geeks. Sin GEEKS_LLM_API_KEY responden 503.
       QDRANT_URL: http://qdrant:6333
       GEEKS_LLM_BASE_URL: ${GEEKS_LLM_BASE_URL:-https://llm.4geeks.ai/v1}
       GEEKS_LLM_API_KEY: ${GEEKS_LLM_API_KEY:-}
@@ -65,6 +65,7 @@ services:
       - ./services/api:/app
       - ./services/reporting:/repo/services/reporting:ro
       - ./services/knowledge:/repo/services/knowledge:ro
+      - ./services/agent:/repo/services/agent:ro
       - ./data:/repo/data:ro
     depends_on:
       db:

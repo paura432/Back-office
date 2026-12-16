@@ -1,0 +1,81 @@
+{
+  "case_id": "a05-out-of-scope",
+  "exported_at": "2026-12-14T19:43:49+00:00",
+  "trace_id": "run-4fc9a4da03ad41838eab07d655aeee0a",
+  "status": "ok",
+  "question": "¿Quién ganó la última Copa del Mundo de fútbol?",
+  "answer": "No tengo esa información en la documentación estándar de TrackFlow, así que no puedo confirmártelo. Si es sobre nuestros servicios, lo consulto con el equipo y te respondo.\nFuente: sin información en la base de conocimiento",
+  "error": null,
+  "steps": [
+    {
+      "order": 1,
+      "node": "receive_question",
+      "status": "ok",
+      "duration_ms": 0.0,
+      "output": {
+        "question_chars": 47
+      }
+    },
+    {
+      "order": 2,
+      "node": "retrieve",
+      "status": "ok",
+      "duration_ms": 373.9,
+      "output": {
+        "chunks": 0,
+        "sources": []
+      }
+    },
+    {
+      "order": 3,
+      "node": "answer_without_context",
+      "status": "ok",
+      "duration_ms": 0.0,
+      "output": {
+        "reason": "no chunk above min_score",
+        "source_line": "Fuente: sin información en la base de conocimiento"
+      }
+    }
+  ],
+  "context": [],
+  "checkpoints": [
+    {
+      "checkpoint_id": "1f1f7f6a-e9de-62c1-bfff-521c87be88d6",
+      "step": -1,
+      "source": "input",
+      "next": [
+        "__start__"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7f6a-e9e1-6928-8000-61c15bef5657",
+      "step": 0,
+      "source": "loop",
+      "next": [
+        "receive_question"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7f6a-e9e4-6c3f-8001-d3765931ae6d",
+      "step": 1,
+      "source": "loop",
+      "next": [
+        "retrieve"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7f6a-ed7c-615f-8002-5091b7cad964",
+      "step": 2,
+      "source": "loop",
+      "next": [
+        "answer_without_context"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7f6a-ed7e-621f-8003-04788012ca8f",
+      "step": 3,
+      "source": "loop",
+      "next": []
+    }
+  ]
+}

@@ -24,3 +24,8 @@ del asistente comercial (RAG), que monta `api/main.py`. Su lógica está en
 `data/pipelines/rag.py` y `data/process/rag.py`; Compose añade el servicio `qdrant`
 que necesita. Ver [knowledge/README.md](knowledge/README.md) y
 [`docs/rag/rag-design.md`](../docs/rag/rag-design.md).
+
+`agent/` tampoco es un servicio aparte: contiene el agente de soporte en LangGraph
+(`POST /agent/query` y `GET /agent/traces/{trace_id}`), que monta `api/main.py`.
+Sus nodos llaman a `retrieve()` y `generate_answer()` de `data/pipelines/rag.py`.
+Ver [agent/README.md](agent/README.md).

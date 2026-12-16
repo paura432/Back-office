@@ -1,0 +1,136 @@
+{
+    "trace_id": "run-89b8eee179db47de9849a279767a98c6",
+    "status": "ok",
+    "question": "¿Las devoluciones internacionales se aprueban automáticamente?",
+    "answer": "No, las devoluciones internacionales no se aprueban automáticamente. Según nuestra política, las devoluciones internacionales (compradas en un país y devueltas en otro) no están cubiertas por el proceso automático estándar y requieren gestión manual del equipo de Sofía Ramos, nuestra Gerente de Devoluciones.\n\nFuente: Política de Devoluciones",
+    "error": null,
+    "steps": [
+        {
+            "order": 1,
+            "node": "receive_question",
+            "status": "ok",
+            "duration_ms": 0.0,
+            "output": {
+                "question_chars": 62
+            }
+        },
+        {
+            "order": 2,
+            "node": "retrieve",
+            "status": "ok",
+            "duration_ms": 808.4,
+            "output": {
+                "chunks": 5,
+                "sources": [
+                    {
+                        "source_document": "returns-policy",
+                        "chunk_index": 3,
+                        "section": "Política de Devoluciones"
+                    },
+                    {
+                        "source_document": "returns-policy",
+                        "chunk_index": 0,
+                        "section": "Política de Devoluciones"
+                    },
+                    {
+                        "source_document": "returns-policy",
+                        "chunk_index": 2,
+                        "section": "Política de Devoluciones › Costos de devolución"
+                    },
+                    {
+                        "source_document": "returns-policy",
+                        "chunk_index": 1,
+                        "section": "Política de Devoluciones › Ventana de devolución estándar"
+                    },
+                    {
+                        "source_document": "returns-policy",
+                        "chunk_index": 4,
+                        "section": "Política de Devoluciones"
+                    }
+                ]
+            }
+        },
+        {
+            "order": 3,
+            "node": "generate_answer",
+            "status": "ok",
+            "duration_ms": 1032.7,
+            "output": {
+                "answer_chars": 343,
+                "source_line": "Fuente: Política de Devoluciones"
+            }
+        }
+    ],
+    "context": [
+        {
+            "source_document": "returns-policy",
+            "chunk_index": 3,
+            "section": "Política de Devoluciones",
+            "text": "Política de Devoluciones\nLas devoluciones internacionales (compradas en un país, devueltas en otro) no están cubiertas por el proceso automático estándar y requieren gestión manual del equipo de Sofía Ramos (Gerente de Devoluciones)."
+        },
+        {
+            "source_document": "returns-policy",
+            "chunk_index": 0,
+            "section": "Política de Devoluciones",
+            "text": "Política de Devoluciones\nEl proceso estándar de devoluciones (reverse logistics) de TrackFlow funciona así:\n1. El cliente final solicita la devolución a través del portal de la marca.\n2. TrackFlow genera automáticamente la etiqueta de devolución si el motivo está dentro de las reglas configuradas por el cliente (ej. talla incorrecta, producto defectuoso).\n3. El producto llega al almacén y un operativo lo inspecta y clasifica en: apto para reventa, apto para reacondicionar, o no apto (descarte)."
+        },
+        {
+            "source_document": "returns-policy",
+            "chunk_index": 2,
+            "section": "Política de Devoluciones › Costos de devolución",
+            "text": "Política de Devoluciones › Costos de devolución\nCostos de devolución: el costo del envío de vuelta lo asume la marca cliente, salvo que el motivo sea un error de TrackFlow (producto dañado en tránsito o entrega equivocada), en cuyo caso TrackFlow lo asume."
+        },
+        {
+            "source_document": "returns-policy",
+            "chunk_index": 1,
+            "section": "Política de Devoluciones › Ventana de devolución estándar",
+            "text": "Política de Devoluciones › Ventana de devolución estándar\nVentana de devolución estándar: 30 días desde la entrega, salvo que la marca cliente haya configurado una ventana distinta en su contrato."
+        },
+        {
+            "source_document": "returns-policy",
+            "chunk_index": 4,
+            "section": "Política de Devoluciones",
+            "text": "Política de Devoluciones\nTrackFlow no reacondiciona ni revende producto por cuenta propia; solo ejecuta la logística según las reglas que cada marca cliente define."
+        }
+    ],
+    "checkpoints": [
+        {
+            "checkpoint_id": "1f1f7f72-b5b8-6371-bfff-5e65b85f95e0",
+            "step": -1,
+            "source": "input",
+            "next": [
+                "__start__"
+            ]
+        },
+        {
+            "checkpoint_id": "1f1f7f72-b5bd-6660-8000-95aeeac4360c",
+            "step": 0,
+            "source": "loop",
+            "next": [
+                "receive_question"
+            ]
+        },
+        {
+            "checkpoint_id": "1f1f7f72-b5c2-62ef-8001-e43cc38ab78d",
+            "step": 1,
+            "source": "loop",
+            "next": [
+                "retrieve"
+            ]
+        },
+        {
+            "checkpoint_id": "1f1f7f72-bd7a-63c3-8002-ed3dd5fd5c47",
+            "step": 2,
+            "source": "loop",
+            "next": [
+                "generate_answer"
+            ]
+        },
+        {
+            "checkpoint_id": "1f1f7f72-c758-6139-8003-9a8129c151c8",
+            "step": 3,
+            "source": "loop",
+            "next": []
+        }
+    ]
+}

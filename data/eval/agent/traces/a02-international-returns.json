@@ -1,0 +1,138 @@
+{
+  "case_id": "a02-international-returns",
+  "exported_at": "2026-12-14T19:43:36+00:00",
+  "trace_id": "run-91d57dd75ace48a1a225ffad39f0ecbd",
+  "status": "ok",
+  "question": "Un comprador de Estados Unidos quiere devolver el pedido en España, ¿se gestiona automáticamente?",
+  "answer": "No, las devoluciones internacionales no se gestionan automáticamente. Según nuestra política, cuando un producto se compra en un país y se devuelve en otro, el proceso estándar automático no aplica; requiere gestión manual del equipo de Sofía Ramos (Gerente de Devoluciones).\n\nFuente: returns-policy · Sección: Política de Devoluciones",
+  "error": null,
+  "steps": [
+    {
+      "order": 1,
+      "node": "receive_question",
+      "status": "ok",
+      "duration_ms": 0.0,
+      "output": {
+        "question_chars": 97
+      }
+    },
+    {
+      "order": 2,
+      "node": "retrieve",
+      "status": "ok",
+      "duration_ms": 308.1,
+      "output": {
+        "chunks": 5,
+        "sources": [
+          {
+            "source_document": "returns-policy",
+            "chunk_index": 3,
+            "section": "Política de Devoluciones"
+          },
+          {
+            "source_document": "returns-policy",
+            "chunk_index": 0,
+            "section": "Política de Devoluciones"
+          },
+          {
+            "source_document": "sla-delivery",
+            "chunk_index": 0,
+            "section": "SLA de Entrega"
+          },
+          {
+            "source_document": "returns-policy",
+            "chunk_index": 2,
+            "section": "Política de Devoluciones › Costos de devolución"
+          },
+          {
+            "source_document": "returns-policy",
+            "chunk_index": 4,
+            "section": "Política de Devoluciones"
+          }
+        ]
+      }
+    },
+    {
+      "order": 3,
+      "node": "generate_answer",
+      "status": "ok",
+      "duration_ms": 5044.3,
+      "output": {
+        "answer_chars": 335,
+        "source_line": "Fuente: returns-policy · Sección: Política de Devoluciones"
+      }
+    }
+  ],
+  "context": [
+    {
+      "source_document": "returns-policy",
+      "chunk_index": 3,
+      "section": "Política de Devoluciones",
+      "text": "Política de Devoluciones\nLas devoluciones internacionales (compradas en un país, devueltas en otro) no están cubiertas por el proceso automático estándar y requieren gestión manual del equipo de Sofía Ramos (Gerente de Devoluciones)."
+    },
+    {
+      "source_document": "returns-policy",
+      "chunk_index": 0,
+      "section": "Política de Devoluciones",
+      "text": "Política de Devoluciones\nEl proceso estándar de devoluciones (reverse logistics) de TrackFlow funciona así:\n1. El cliente final solicita la devolución a través del portal de la marca.\n2. TrackFlow genera automáticamente la etiqueta de devolución si el motivo está dentro de las reglas configuradas por el cliente (ej. talla incorrecta, producto defectuoso).\n3. El producto llega al almacén y un operativo lo inspecta y clasifica en: apto para reventa, apto para reacondicionar, o no apto (descarte)."
+    },
+    {
+      "source_document": "sla-delivery",
+      "chunk_index": 0,
+      "section": "SLA de Entrega",
+      "text": "SLA de Entrega\nTrackFlow gestiona la última milla en Estados Unidos (Los Ángeles) y España (Zaragoza). Los compromisos de entrega varían según el tipo de servicio contratado por la marca cliente:\n- Envío estándar: 3 a 5 días hábiles dentro del mismo país.\n- Envío express: 24 a 48 horas dentro del mismo país (disponible solo en zonas metropolitanas de Los Ángeles y área de Zaragoza-Madrid).\n- Envío internacional (entre Estados Unidos y España): 7 a 12 días hábiles, sujeto a aduana; TrackFlow no controla los tiempos de retención aduanera."
+    },
+    {
+      "source_document": "returns-policy",
+      "chunk_index": 2,
+      "section": "Política de Devoluciones › Costos de devolución",
+      "text": "Política de Devoluciones › Costos de devolución\nCostos de devolución: el costo del envío de vuelta lo asume la marca cliente, salvo que el motivo sea un error de TrackFlow (producto dañado en tránsito o entrega equivocada), en cuyo caso TrackFlow lo asume."
+    },
+    {
+      "source_document": "returns-policy",
+      "chunk_index": 4,
+      "section": "Política de Devoluciones",
+      "text": "Política de Devoluciones\nTrackFlow no reacondiciona ni revende producto por cuenta propia; solo ejecuta la logística según las reglas que cada marca cliente define."
+    }
+  ],
+  "checkpoints": [
+    {
+      "checkpoint_id": "1f1f7f6a-3e1e-6c61-bfff-34c19ec9342f",
+      "step": -1,
+      "source": "input",
+      "next": [
+        "__start__"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7f6a-3e21-658e-8000-94fd2ba41d66",
+      "step": 0,
+      "source": "loop",
+      "next": [
+        "receive_question"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7f6a-3e23-6716-8001-d9f20928ee37",
+      "step": 1,
+      "source": "loop",
+      "next": [
+        "retrieve"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7f6a-4115-67e4-8002-48f5b6c9efaf",
+      "step": 2,
+      "source": "loop",
+      "next": [
+        "generate_answer"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7f6a-7133-66b8-8003-7202de83ced1",
+      "step": 3,
+      "source": "loop",
+      "next": []
+    }
+  ]
+}

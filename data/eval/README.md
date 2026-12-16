@@ -17,3 +17,4 @@ This folder is for **evaluation and validation**: evaluation datasets, golden se
 
 - `test-queries.json`: 14 questions covering the four BRIEFING documents (two about peak demand), each with its expected chunk and a literal sentence of it, plus 5 questions the documentation does not answer.
 - `rag/`: output of `scripts/evaluate_rag_retrieval.py`: Recall@3 and similarity scores (`retrieval_eval.json`) and the generated answers with their figure check (`answers.json`). See `rag/README.md`.
+- `agent/`: LangGraph agent eval cases, traces of real runs (`scripts/export_agent_traces.py`) and the output of `tests/pipelines/test_agent_evals.py`. See `agent/README.md`.

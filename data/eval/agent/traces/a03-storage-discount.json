@@ -1,0 +1,105 @@
+{
+  "case_id": "a03-storage-discount",
+  "exported_at": "2026-12-14T19:43:41+00:00",
+  "trace_id": "run-08a0bf1e1e774cbf87953639d6a73b23",
+  "status": "ok",
+  "question": "Tenemos unos 60 metros cúbicos de media, ¿nos podéis hacer un descuento en el almacenamiento?",
+  "answer": "Entiendo que manejáis unos 60 metros cúbicos de media. Según nuestras tarifas, al superar los 50 metros cúbicos de volumen promedio mensual sí podríais optar a una tarifa preferencial, pero esa negociación no puedo gestionarla yo directamente: tiene que pasar por Miguel Torres, que es quien aprueba los descuentos de almacenamiento. Si queréis, os pongo en contacto con él para que lo tratéis.\n\nFuente: Tarifas de Almacenamiento",
+  "error": null,
+  "steps": [
+    {
+      "order": 1,
+      "node": "receive_question",
+      "status": "ok",
+      "duration_ms": 0.0,
+      "output": {
+        "question_chars": 93
+      }
+    },
+    {
+      "order": 2,
+      "node": "retrieve",
+      "status": "ok",
+      "duration_ms": 1134.6,
+      "output": {
+        "chunks": 2,
+        "sources": [
+          {
+            "source_document": "storage-pricing",
+            "chunk_index": 2,
+            "section": "Tarifas de Almacenamiento"
+          },
+          {
+            "source_document": "storage-pricing",
+            "chunk_index": 0,
+            "section": "Tarifas de Almacenamiento"
+          }
+        ]
+      }
+    },
+    {
+      "order": 3,
+      "node": "generate_answer",
+      "status": "ok",
+      "duration_ms": 4035.7,
+      "output": {
+        "answer_chars": 429,
+        "source_line": "Fuente: Tarifas de Almacenamiento"
+      }
+    }
+  ],
+  "context": [
+    {
+      "source_document": "storage-pricing",
+      "chunk_index": 2,
+      "section": "Tarifas de Almacenamiento",
+      "text": "Tarifas de Almacenamiento\nClientes con más de 50 metros cúbicos de volumen promedio mensual pueden negociar una tarifa preferencial, pero esa negociación siempre debe pasar por Miguel Torres — un account manager no puede ofrecer descuentos de almacenamiento por su cuenta."
+    },
+    {
+      "source_document": "storage-pricing",
+      "chunk_index": 0,
+      "section": "Tarifas de Almacenamiento",
+      "text": "Tarifas de Almacenamiento\nTrackFlow cobra almacenamiento a las marcas cliente según volumen ocupado, no según número de unidades:\n- Tarifa estándar: 18 USD por metro cúbico al mes (Los Ángeles) o 16 EUR por metro cúbico al mes (Zaragoza).\n- Los primeros 30 días de cualquier producto nuevo en inventario no generan cargo de almacenamiento (periodo de gracia).\n- Inventario con más de 180 días sin movimiento (sin ventas ni salidas) paga una tarifa de \"inventario de larga duración\" del 150% sobre la tarifa estándar, a partir del día 181."
+    }
+  ],
+  "checkpoints": [
+    {
+      "checkpoint_id": "1f1f7f6a-7139-681b-bfff-fbe8a1d933e8",
+      "step": -1,
+      "source": "input",
+      "next": [
+        "__start__"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7f6a-713b-61a3-8000-a26552027d10",
+      "step": 0,
+      "source": "loop",
+      "next": [
+        "receive_question"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7f6a-713d-632c-8001-5710eb0eb996",
+      "step": 1,
+      "source": "loop",
+      "next": [
+        "retrieve"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7f6a-7c11-6ab3-8002-5e4157b5ec5b",
+      "step": 2,
+      "source": "loop",
+      "next": [
+        "generate_answer"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7f6a-a290-6e41-8003-d33c7adb5eb6",
+      "step": 3,
+      "source": "loop",
+      "next": []
+    }
+  ]
+}

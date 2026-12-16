@@ -310,3 +310,16 @@ deliberadamente tras `down`.
 - Verificado: 14 chunks (3/5/3/3); Recall@3 14/14 con y sin umbral; 0/19 respuestas con cifras fuera del contexto (tras prohibir en el prompt calcular cifras nuevas: el modelo aplicaba el 150 % de larga duración); `tests/pipelines/test_rag.py` 28 passed (fallos introducidos en el filtro y en `query()` los detectan); API 224 passed y 34 skipped; backoffice 21 tests, typecheck y build; endpoint real por Compose (200 con respuesta generada, 503 sin clave, 422); UI con Playwright sobre `next build` en claro, oscuro, error 503 y móvil sin desbordamiento.
 - La clave local del gateway está en el `.env` del usuario con nombres propios (`embedings_2`, `url_embedings`, `model_embedings`, `model`); para las ejecuciones se mapearon a `GEEKS_LLM_API_KEY` y `RAG_*` en el entorno del comando, sin tocar el `.env`.
 - Pendiente: logging INFO de la API (no se ven `rag_retrieve` ni `trackflow.http` en Compose), autenticación del endpoint, corpus en inglés y la ambigüedad del documento de tarifas («150% sobre la tarifa estándar»).
+
+## Agente LangGraph, Parte 1 (2026-12-14)
+
+- Enunciado «Agente de Soporte con LangGraph — Parte 1 de 2: Migración y Flujo del Agente» (`ai-eng-langgraph-agent-base`) pegado en la sesión, igual al del syllabus; solución de referencia leída. Rama `feature/langgraph-agent-base` desde `feature/rag-knowledge-base` (PR #18 sin mergear todavía).
+- Código: `services/agent/` (estado, nodos, grafo, trace, router y README); `POST /agent/query` y `GET /agent/traces/{trace_id}` montados en la API; `scripts/export_agent_traces.py`; casos y traces reales en `data/eval/agent/`; evals en `tests/pipelines/test_agent_evals.py`; tests HTTP en `services/api/tests/test_agent.py`.
+- Decisiones: estado sin historial (cada pregunta es una corrida con su `thread_id`). Sin contexto por encima del umbral se responde con una frase fija, sin llamar al modelo. Una pregunta vacía o de menos de 3 caracteres termina en `receive_question` (422). Los errores de nodo pasan al estado y la API responde 503/500 sin detalles internos.
+- Verificado:
+  - `tests/pipelines`: 126 passed y 9 skipped (43 evals nuevos);
+  - API: 238 passed y 34 skipped;
+  - ruff limpio;
+  - los evals detectan los fallos introducidos a propósito (sin rama de contexto vacío, nodo con `query()`, pregunta vacía hacia `retrieve`);
+  - Compose real: 200 con respuesta y trace, 422, 404 y 503 con Qdrant parado.
+- Pendiente: checkpointer durable (SQLite/Postgres) antes de producción; Parte 2 (tools fuera del RAG).
