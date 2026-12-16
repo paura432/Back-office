@@ -165,6 +165,12 @@ the route answers 503. Index the corpus once with
 `uv run --project data/pipelines python -m data.process.rag` from the repository
 root. Details in `services/knowledge/README.md` and `docs/rag/rag-design.md`.
 
+`main.py` also mounts `/agent` from `services/agent/`: the LangGraph support agent
+(`POST /agent/query`, `GET /agent/traces/{trace_id}`). It uses the same Qdrant and
+LLM configuration as `/knowledge`. The graph is compiled when the router is
+imported, so a broken graph stops the API from starting. See
+`services/agent/README.md`.
+
 ## Local Development
 
 Requires Python 3.12 and uv 0.6.17 or compatible newer version:
@@ -184,7 +190,7 @@ dependency, edit `pyproject.toml` and run the pinned project uv version's
 
 From the repository root, run `docker compose up --build -d`. Compose installs
 locked dependencies automatically, mounts this directory (plus `services/reporting`,
-`services/knowledge` and `data` read-only under `/repo`) and runs Uvicorn with `--reload`. The virtual environment is outside the bind mount at `/opt/venv`.
+`services/knowledge`, `services/agent` and `data` read-only under `/repo`) and runs Uvicorn with `--reload`. The virtual environment is outside the bind mount at `/opt/venv`.
 
 The service is available internally at `http://api:8000/health` and locally at
 `http://localhost:8000/health`. Browser clients use `/api/health` on either Next.js

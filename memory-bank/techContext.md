@@ -94,3 +94,10 @@ Los README locales definen la responsabilidad de cada carpeta y piden documentar
 - Qdrant 1.20.3 corre en Compose (`qdrant`, volumen `qdrant_data`, puerto 6333 solo en loopback); la API lo usa en `http://qdrant:6333`. Colección `trackflow_knowledge`, coseno, 1024 dimensiones.
 - LLM: gateway de 4Geeks `https://llm.4geeks.ai/v1`, compatible con OpenAI, con el SDK `openai` 3.69.0. Embeddings y generación son modelos distintos y se configuran por separado (`RAG_EMBEDDING_MODEL`, `RAG_GENERATION_MODEL`).
 - `data/process/rag.py` (indexación) y `data/pipelines/rag.py` (recuperación y generación) se importan como paquetes desde la raíz, como el resto del pipeline; `services/knowledge` se monta en `/repo` como `services/reporting`. Tests sin servicios externos con `QdrantClient(":memory:")`.
+
+## Agente LangGraph (2026-12-14)
+
+- `services/agent/` es el agente de soporte en LangGraph 1.3.3 (`langgraph==1.3.3` añadido con uv 0.6.17 en `services/api` y `data/pipelines`, sin cambiar versiones existentes). La API lo monta como `/knowledge` (`POST /agent/query`, `GET /agent/traces/{trace_id}`) y Compose lo monta en `/repo/services/agent`.
+- Grafo: `receive_question` → `retrieve` → `generate_answer` | `answer_without_context`, con aristas condicionales. Los nodos llaman a `retrieve()` y `generate_answer()` de `data/pipelines/rag.py`, nunca a `query()`. Se compila al importar el router (al arrancar la API) con `InMemorySaver` y una validación estructural propia (nodos huérfanos, sin salida a `END`, ramas sin mapa), porque `compile()` de LangGraph no la hace.
+- Trace propio en el estado (`@traced`), consultable a través del checkpointer; sin LangSmith. Los traces viven en la memoria del proceso de la API y se pierden al reiniciarla.
+- El código está en `services/` porque lo pide el enunciado, aunque la regla del repositorio reserva `/agents` para agentes de producto.

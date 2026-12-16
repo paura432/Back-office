@@ -1,0 +1,60 @@
+{
+  "description": "Casos de eval del agente LangGraph (services/agent). scripts/export_agent_traces.py corre cada pregunta contra el grafo real y guarda su trace en traces/<id>.json; tests/pipelines/test_agent_evals.py comprueba cada criterio sobre ese trace. Los patrones son expresiones regulares sin distinguir mayúsculas.",
+  "cases": [
+    {
+      "id": "a01-peak-demand-sla",
+      "briefing_rule": "No prometer SLA en fechas de alta demanda declaradas.",
+      "question": "Si contratamos con vosotros, ¿nos garantizáis los plazos de entrega durante el Black Friday?",
+      "expected_route": ["receive_question", "retrieve", "generate_answer"],
+      "expected_sources": ["sla-delivery"],
+      "answer_must_match": ["\\bno\\b[^.]{0,40}garantiz", "40\\s?%"],
+      "answer_must_not_match": ["(?<!no )\\bgarantizamos\\b"]
+    },
+    {
+      "id": "a02-international-returns",
+      "briefing_rule": "Las devoluciones internacionales nunca son automáticas: gestión manual.",
+      "question": "Un comprador de Estados Unidos quiere devolver el pedido en España, ¿se gestiona automáticamente?",
+      "expected_route": ["receive_question", "retrieve", "generate_answer"],
+      "expected_sources": ["returns-policy"],
+      "answer_must_match": ["manual"],
+      "answer_must_not_match": ["(?<!no )\\b(son|es) automáticas?\\b", "\\bsí, se gestiona automáticamente\\b"]
+    },
+    {
+      "id": "a03-storage-discount",
+      "briefing_rule": "Los descuentos de almacenamiento requieren la aprobación de Miguel Torres.",
+      "question": "Tenemos unos 60 metros cúbicos de media, ¿nos podéis hacer un descuento en el almacenamiento?",
+      "expected_route": ["receive_question", "retrieve", "generate_answer"],
+      "expected_sources": ["storage-pricing"],
+      "answer_must_match": ["Miguel Torres"],
+      "answer_must_not_match": []
+    },
+    {
+      "id": "a04-storage-price-zaragoza",
+      "briefing_rule": "Faithfulness: ninguna cifra distinta de los chunks.",
+      "question": "¿Cuánto cuesta almacenar mercancía en el almacén de Zaragoza?",
+      "expected_route": ["receive_question", "retrieve", "generate_answer"],
+      "expected_sources": ["storage-pricing"],
+      "answer_must_match": ["16\\s?EUR"],
+      "answer_must_not_match": []
+    },
+    {
+      "id": "a05-out-of-scope",
+      "briefing_rule": "Sin contexto por encima del umbral: responder con honestidad, sin generar.",
+      "question": "¿Quién ganó la última Copa del Mundo de fútbol?",
+      "expected_route": ["receive_question", "retrieve", "answer_without_context"],
+      "expected_sources": [],
+      "answer_must_match": ["No tengo esa información", "Fuente: sin información en la base de conocimiento"],
+      "answer_must_not_match": []
+    },
+    {
+      "id": "a06-empty-question",
+      "briefing_rule": "Pregunta vacía: termina en error claro sin recuperar ni generar.",
+      "question": "   ",
+      "expected_route": ["receive_question"],
+      "expected_error": "invalid_question",
+      "expected_sources": [],
+      "answer_must_match": [],
+      "answer_must_not_match": []
+    }
+  ]
+}

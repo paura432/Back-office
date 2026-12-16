@@ -42,6 +42,14 @@ Variables: `JOB_RUNNER_DATABASE_DSN` (rol de login miembro de `job_runner_writer
 
 **Disparador:** el crontab del sistema, cada día a las 02:00 (`scripts/nightly_export.cron`), a través de `scripts/nightly_export.sh`, que se sitúa en la raíz del repositorio, carga `.env.nightly` (ignorado por git) y ejecuta el script con `uv`. Tests: `tests/jobs/`.
 
+## `export_agent_traces.py`
+
+Corre cada caso de `data/eval/agent/cases.json` con el agente LangGraph real (`services/agent`) y guarda el trace de cada corrida en `data/eval/agent/traces/`. Los evals del agente (`tests/pipelines/test_agent_evals.py`) comprueban esos archivos en lugar de llamar al modelo. Necesita Qdrant y `GEEKS_LLM_API_KEY`:
+
+```sh
+uv run --project data/pipelines python scripts/export_agent_traces.py
+```
+
 ## `evaluate_rag_retrieval.py`
 
 Evaluación de la recuperación del asistente comercial (RAG): Recall@3 de `data/eval/test-queries.json` contra la colección `trackflow_knowledge` de Qdrant, similitud de las preguntas fuera de alcance (con la que se eligió `min_score`) y, con `--answers`, las respuestas generadas con una comprobación de que cada cifra aparece en los chunks recuperados. Usa el entorno del pipeline y necesita Qdrant y `GEEKS_LLM_API_KEY`; termina con código 1 si Recall@3 baja del 80 % del BRIEFING. Salida en `data/eval/rag/`:

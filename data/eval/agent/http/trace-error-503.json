@@ -1,0 +1,64 @@
+{
+    "trace_id": "run-f441a46e8fda48c99dfd6f5c0f8876a9",
+    "status": "error",
+    "question": "¿Cuánto cuesta almacenar en Zaragoza?",
+    "answer": null,
+    "error": {
+        "node": "retrieve",
+        "code": "knowledge_base_unavailable",
+        "message": "The knowledge base or the LLM gateway is unavailable."
+    },
+    "steps": [
+        {
+            "order": 1,
+            "node": "receive_question",
+            "status": "ok",
+            "duration_ms": 0.0,
+            "output": {
+                "question_chars": 37
+            }
+        },
+        {
+            "order": 2,
+            "node": "retrieve",
+            "status": "error",
+            "duration_ms": 577.9,
+            "output": {
+                "error": "knowledge_base_unavailable"
+            }
+        }
+    ],
+    "context": [],
+    "checkpoints": [
+        {
+            "checkpoint_id": "1f1f7f73-0f60-6079-bfff-b10b5e33670b",
+            "step": -1,
+            "source": "input",
+            "next": [
+                "__start__"
+            ]
+        },
+        {
+            "checkpoint_id": "1f1f7f73-0f62-6b04-8000-ee24d93df90a",
+            "step": 0,
+            "source": "loop",
+            "next": [
+                "receive_question"
+            ]
+        },
+        {
+            "checkpoint_id": "1f1f7f73-0f65-60a1-8001-5ad00c5576a2",
+            "step": 1,
+            "source": "loop",
+            "next": [
+                "retrieve"
+            ]
+        },
+        {
+            "checkpoint_id": "1f1f7f73-14eb-6e33-8002-e08af178a1d4",
+            "step": 2,
+            "source": "loop",
+            "next": []
+        }
+    ]
+}

@@ -11,7 +11,7 @@ Each subfolder or file under `data/pipelines/` should represent **one pipeline o
 
 ## `rag.py` — sales knowledge assistant (RAG)
 
-Retrieval and generation of the milestone 7 assistant: `retrieve()` (Qdrant top-k filtered by `min_score`), `generate_answer()` (prompt in the voice of a TrackFlow account manager + 4Geeks generation model) and `query()` = `retrieve()` + `generate_answer()`, the only entry point used by `POST /knowledge/query`. Indexing is in `data/process/rag.py`. Design and evaluation: [`docs/rag/rag-design.md`](../../docs/rag/rag-design.md).
+Retrieval and generation of the milestone 7 assistant: `retrieve()` (Qdrant top-k filtered by `min_score`), `generate_answer()` (prompt in the voice of a TrackFlow account manager + 4Geeks generation model) and `query()` = `retrieve()` + `generate_answer()`, the only entry point used by `POST /knowledge/query`. The LangGraph agent (`services/agent`) calls `retrieve()` and `generate_answer()` as separate nodes instead. Indexing is in `data/process/rag.py`. Design and evaluation: [`docs/rag/rag-design.md`](../../docs/rag/rag-design.md).
 
 ## `business_performance` — business performance pipeline
 

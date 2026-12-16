@@ -42,3 +42,13 @@ uv run --project data/pipelines python -m pytest tests/pipelines/test_rag.py
 ```
 
 They cover `retrieve()` (results below `min_score` are dropped, fewer than `k` or none can come back, plain payload dicts, `RAG_MIN_SCORE`, Qdrant down → `KnowledgeBaseUnavailable`), `query()` / `generate_answer()` (returns the model output and never raw chunk text, is `retrieve()` + `generate_answer()`, prompt with context, sources and the sales voice, empty context still goes through the model, generation and embedding models are different), chunking (at least 3 chunks per BRIEFING document, no paragraph or list item split, deterministic IDs), `setup()` (idempotent, removes stale chunks, recreates the collection when the dimension changes) and the consistency of `data/eval/test-queries.json`.
+
+## `tests/pipelines/test_agent_evals.py`
+
+Evals of the LangGraph support agent (`services/agent`), in a single command:
+
+```sh
+uv run --project data/pipelines python -m pytest tests/pipelines/test_agent_evals.py
+```
+
+The first group checks the traces of real runs saved in `data/eval/agent/traces/` (exported with `scripts/export_agent_traces.py`, cases in `data/eval/agent/cases.json`) without calling the model. It covers node order (`retrieve` before `generate_answer`), routing, saved routes that are still paths of the current graph, one checkpoint per transition, and answers that stay grounded in the knowledge base and the BRIEFING: expected sources, no SLA promise on peak dates, international returns handled manually, discounts approved by Miguel Torres, and no figure outside the retrieved chunks. The second group runs the graph with `retrieve()` and `generate_answer()` replaced and `query()` forbidden. It covers compile-time failures (orphan node, node with no way to `END`, edge to an unknown node, conditional edge without a path map), empty questions, an unavailable knowledge base, no context, independent runs, and inspecting and resuming a run from its checkpoint. They add to `test_rag.py`; they do not replace it.

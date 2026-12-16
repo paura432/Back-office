@@ -1,0 +1,116 @@
+{
+  "case_id": "a01-peak-demand-sla",
+  "exported_at": "2026-12-14T19:43:30+00:00",
+  "trace_id": "run-9c84e575c0434f1badf6bb693a7477a9",
+  "status": "ok",
+  "question": "Si contratamos con vosotros, ¿nos garantizáis los plazos de entrega durante el Black Friday?",
+  "answer": "Entendemos tu preocupación. Según nuestros acuerdos estándar, durante el Black Friday —considerado día de alta demanda declarada— no podemos garantizar el SLA de entrega. En esas fechas los plazos pueden extenderse hasta un 40% adicional, y tenemos la obligación de comunicarlo proactivamente a los clientes con anticipación.\n\nFuente: SLA de Entrega",
+  "error": null,
+  "steps": [
+    {
+      "order": 1,
+      "node": "receive_question",
+      "status": "ok",
+      "duration_ms": 0.0,
+      "output": {
+        "question_chars": 92
+      }
+    },
+    {
+      "order": 2,
+      "node": "retrieve",
+      "status": "ok",
+      "duration_ms": 1012.1,
+      "output": {
+        "chunks": 3,
+        "sources": [
+          {
+            "source_document": "sla-delivery",
+            "chunk_index": 2,
+            "section": "SLA de Entrega"
+          },
+          {
+            "source_document": "sla-delivery",
+            "chunk_index": 0,
+            "section": "SLA de Entrega"
+          },
+          {
+            "source_document": "sla-delivery",
+            "chunk_index": 1,
+            "section": "SLA de Entrega"
+          }
+        ]
+      }
+    },
+    {
+      "order": 3,
+      "node": "generate_answer",
+      "status": "ok",
+      "duration_ms": 2577.3,
+      "output": {
+        "answer_chars": 349,
+        "source_line": "Fuente: SLA de Entrega"
+      }
+    }
+  ],
+  "context": [
+    {
+      "source_document": "sla-delivery",
+      "chunk_index": 2,
+      "section": "SLA de Entrega",
+      "text": "SLA de Entrega\nTrackFlow no garantiza SLA de entrega los días de alta demanda declarados (Black Friday, Navidad, Rebajas de enero en España) — durante esas fechas los tiempos pueden extenderse hasta un 40% adicional, y esto debe comunicarse proactivamente a los clientes con anticipación."
+    },
+    {
+      "source_document": "sla-delivery",
+      "chunk_index": 0,
+      "section": "SLA de Entrega",
+      "text": "SLA de Entrega\nTrackFlow gestiona la última milla en Estados Unidos (Los Ángeles) y España (Zaragoza). Los compromisos de entrega varían según el tipo de servicio contratado por la marca cliente:\n- Envío estándar: 3 a 5 días hábiles dentro del mismo país.\n- Envío express: 24 a 48 horas dentro del mismo país (disponible solo en zonas metropolitanas de Los Ángeles y área de Zaragoza-Madrid).\n- Envío internacional (entre Estados Unidos y España): 7 a 12 días hábiles, sujeto a aduana; TrackFlow no controla los tiempos de retención aduanera."
+    },
+    {
+      "source_document": "sla-delivery",
+      "chunk_index": 1,
+      "section": "SLA de Entrega",
+      "text": "SLA de Entrega\nEl SLA comprometido contractualmente es un 90% de entregas a tiempo por mes, medido por país. Si un país cae por debajo del 90% durante dos meses consecutivos, el cliente tiene derecho a una compensación del 5% sobre la tarifa mensual de ese país, según el contrato estándar."
+    }
+  ],
+  "checkpoints": [
+    {
+      "checkpoint_id": "1f1f7f6a-1bce-66ce-bfff-8d36150eff67",
+      "step": -1,
+      "source": "input",
+      "next": [
+        "__start__"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7f6a-1bd1-64cd-8000-1e419567ee9e",
+      "step": 0,
+      "source": "loop",
+      "next": [
+        "receive_question"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7f6a-1bd7-6285-8001-158a338eda6a",
+      "step": 1,
+      "source": "loop",
+      "next": [
+        "retrieve"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7f6a-2580-6e76-8002-cd109ef4c2f3",
+      "step": 2,
+      "source": "loop",
+      "next": [
+        "generate_answer"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7f6a-3e16-6a74-8003-69a94580cf36",
+      "step": 3,
+      "source": "loop",
+      "next": []
+    }
+  ]
+}

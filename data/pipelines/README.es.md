@@ -9,7 +9,7 @@ Cada subcarpeta o archivo dentro de `data/pipelines/` debe representar **un pipe
 
 ## `rag.py` — asistente comercial (RAG)
 
-Recuperación y generación del asistente del Hito 7: `retrieve()` (top-k de Qdrant filtrado por `min_score`), `generate_answer()` (prompt con la voz de un account manager de TrackFlow + modelo de generación de 4Geeks) y `query()` = `retrieve()` + `generate_answer()`, la única entrada que usa `POST /knowledge/query`. La indexación está en `data/process/rag.py`. Diseño y evaluación: [`docs/rag/rag-design.md`](../../docs/rag/rag-design.md).
+Recuperación y generación del asistente del Hito 7: `retrieve()` (top-k de Qdrant filtrado por `min_score`), `generate_answer()` (prompt con la voz de un account manager de TrackFlow + modelo de generación de 4Geeks) y `query()` = `retrieve()` + `generate_answer()`, la única entrada que usa `POST /knowledge/query`. El agente LangGraph (`services/agent`) llama en cambio a `retrieve()` y `generate_answer()` como nodos separados. La indexación está en `data/process/rag.py`. Diseño y evaluación: [`docs/rag/rag-design.md`](../../docs/rag/rag-design.md).
 
 ## `business_performance` — pipeline de desempeño de negocio
 

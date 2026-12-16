@@ -8,6 +8,7 @@ from app.routers import health, auth, inventory, orders, shipments, returns, cus
 from app.schemas.status import StatusResponse
 from services.reporting.router import router as reporting_router
 from services.knowledge.router import router as knowledge_router
+from services.agent.router import router as agent_router
 
 app = FastAPI(title="TrackFlow API", version="0.1.0")
 logger = logging.getLogger("trackflow.http")
@@ -45,6 +46,7 @@ app.include_router(users.router)
 app.include_router(telemetry.router)
 app.include_router(reporting_router)
 app.include_router(knowledge_router)
+app.include_router(agent_router)
 
 
 @app.get(
